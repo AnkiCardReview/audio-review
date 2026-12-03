@@ -457,7 +457,8 @@
       if (list) {
         await loadState();
         if (Array.isArray(list.bundles)) await fetchBundles(); else await downloadClips();
-        await tidyAudio();
+        await measureListClips();
+        await tidyAudio(); // also saves clipMeta, with the measurements
         await sendHave();
         noteClipCount();
         await clearFetched();
@@ -521,9 +522,67 @@
 
   const cueNames = () => (list.announce ? [...list.announce.blocks, list.announce.end].map((a) => a.audio) : []);
   const listClips = () => new Set([...list.cards.flatMap((c) => [c.q_audio, c.a_audio]), ...cueNames()]);
-  function keepClip(name, blob) {
+  // ---------- The quiet before and after a clip's words ----------
+  // Clips differ: the PyTorch voice leaves about 0.3 s of quiet before the words and 0.5 s after,
+  // the ONNX voice (what voice setup installs, and the NVIDIA one) only about 0.05 s. A fixed skip
+  // cut the words off ONNX clips, so each clip is measured once (decoded, never played) and only
+  // its own quiet is skipped. Measuring happens at sync, when a clip downloads, so a drive has
+  // nothing to do. The result is kept in clipMeta. A clip not measured skips nothing.
+  const QUIET_KEEP = 0.08; // seconds of quiet left at each end, so no sound is ever cut
+  let decoder = null;
+  async function measureQuiet(blob) {
+    try {
+      decoder = decoder || new OfflineAudioContext(1, 1, 22050);
+      const audio = await decoder.decodeAudioData(await blob.arrayBuffer());
+      const x = audio.getChannelData(0);
+      let peak = 0;
+      for (let i = 0; i < x.length; i++) peak = Math.max(peak, Math.abs(x[i]));
+      const floor = peak * 0.003; // 50 dB under the loudest moment
+      let first = 0;
+      while (first < x.length && Math.abs(x[first]) <= floor) first++;
+      if (!peak || first >= x.length) return null;
+      let last = x.length - 1;
+      while (last > first && Math.abs(x[last]) <= floor) last--;
+      const secs = (n) => Math.round((n / audio.sampleRate) * 1000) / 1000;
+      return [secs(first), secs(x.length - 1 - last)];
+    } catch (err) {
+      log(`audio: couldn't measure a clip (${err.message})`);
+      return null;
+    }
+  }
+  const knownQuiet = (name) => (clipMeta[name]?.length >= 4 ? [clipMeta[name][2], clipMeta[name][3]] : null);
+  async function rememberQuiet(name, blob) {
+    const quiet = await measureQuiet(blob);
+    if (!quiet) return null;
+    const meta = clipMeta[name] || (clipMeta[name] = [blob.size, ankiDay()]);
+    meta[2] = quiet[0];
+    meta[3] = quiet[1];
+    return quiet;
+  }
+  // Clips stored before v27 have no measurement: catch up on the ones the list uses, at sync.
+  // Clips no list uses are left until a list needs them.
+  async function measureListClips() {
+    const todo = [...listClips()].filter((name) => audioReady.has(name) && !knownQuiet(name));
+    if (!todo.length) return;
+    let done = 0;
+    for (const name of todo) {
+      const blob = await DB.get('audio', name).catch(() => null);
+      if (blob) await rememberQuiet(name, blob);
+      done += 1;
+      if (done % 50 === 0 || done === todo.length) {
+        syncNote = `Getting audio ready… ${done} of ${todo.length}`;
+        renderSync();
+      }
+      if (done % 500 === 0) await DB.set('kv', 'clipMeta', clipMeta).catch(() => {});
+    }
+    log(`audio: measured the quiet at each end of ${todo.length} clips`);
+  }
+
+  async function keepClip(name, blob) {
     audioReady.add(name);
-    clipMeta[name] = [blob.size, ankiDay()];
+    // Measured again even if a clip of this name was here: another computer's voice may have made it.
+    const quiet = await measureQuiet(blob);
+    clipMeta[name] = quiet ? [blob.size, ankiDay(), ...quiet] : [blob.size, ankiDay()];
     return DB.set('audio', name, blob);
   }
   // A bundle is many clips in one file: "CRB1", a 4-byte header length, the JSON header
@@ -928,64 +987,6 @@
       } catch (err) { log(`audio not loaded: ${err.message}`); }
     }
     log(`drive: ${loaded} clips loaded into memory`);
-    measureAllQuiet(names); // in the background: the first cards don't wait for it
-  }
-
-  // ---------- The quiet before and after a clip's words ----------
-  // Clips differ: the PyTorch voice leaves about 0.3 s of quiet before the words and 0.5 s after,
-  // the ONNX voice (what voice setup installs, and the NVIDIA one) only about 0.05 s. A fixed skip
-  // cut the words off ONNX clips, so each clip is measured once (decoded, never played), the
-  // result kept in clipMeta, and only its own quiet is skipped. A clip not measured skips nothing.
-  const QUIET_KEEP = 0.08; // seconds of quiet left at each end, so no sound is ever cut
-  let decoder = null;
-  async function measureQuiet(blob) {
-    try {
-      decoder = decoder || new OfflineAudioContext(1, 1, 22050);
-      const audio = await decoder.decodeAudioData(await blob.arrayBuffer());
-      const x = audio.getChannelData(0);
-      let peak = 0;
-      for (let i = 0; i < x.length; i++) peak = Math.max(peak, Math.abs(x[i]));
-      const floor = peak * 0.003; // 50 dB under the loudest moment
-      let first = 0;
-      while (first < x.length && Math.abs(x[first]) <= floor) first++;
-      if (!peak || first >= x.length) return null;
-      let last = x.length - 1;
-      while (last > first && Math.abs(x[last]) <= floor) last--;
-      const secs = (n) => Math.round((n / audio.sampleRate) * 1000) / 1000;
-      return [secs(first), secs(x.length - 1 - last)];
-    } catch (err) {
-      log(`audio: couldn't measure a clip (${err.message})`);
-      return null;
-    }
-  }
-  const knownQuiet = (name) => (clipMeta[name]?.length >= 4 ? [clipMeta[name][2], clipMeta[name][3]] : null);
-  async function rememberQuiet(name, blob) {
-    const quiet = await measureQuiet(blob);
-    if (!quiet) return null;
-    const meta = clipMeta[name] || (clipMeta[name] = [blob.size, ankiDay()]);
-    meta[2] = quiet[0];
-    meta[3] = quiet[1];
-    return quiet;
-  }
-  let measuring = false;
-  async function measureAllQuiet(names) {
-    if (measuring) return;
-    measuring = true;
-    let measured = 0;
-    try {
-      for (const name of names) {
-        if (knownQuiet(name)) continue;
-        const blob = memory.get(name) || (await DB.get('audio', name).catch(() => null));
-        if (blob && (await rememberQuiet(name, blob))) measured += 1;
-        if (measured && measured % 200 === 0) await DB.set('kv', 'clipMeta', clipMeta).catch(() => {});
-      }
-      if (measured) {
-        await DB.set('kv', 'clipMeta', clipMeta).catch(() => {});
-        log(`audio: measured the quiet at each end of ${measured} clips`);
-      }
-    } finally {
-      measuring = false;
-    }
   }
 
   let clipToken = 0;
@@ -998,7 +999,7 @@
     }
     if (token !== clipToken) return; // a button press moved on while the clip was loading
     if (!blob) { log(`audio: clip missing on the phone (${name.slice(0, 8)})`); clipActive = true; clipDone(); return; }
-    // Not measured yet (the background pass hasn't reached it): measure it now, a few milliseconds.
+    // Clips are measured at sync; one that somehow wasn't is measured now (a few milliseconds).
     const quiet = knownQuiet(name) || (await rememberQuiet(name, blob));
     if (token !== clipToken) return;
     clipQuiet = quiet;
