@@ -31,8 +31,10 @@
 
 **Why it uses so little data.** Each card's audio is made once on your computer and kept there for good, and it crosses to the phone once: the phone keeps it after playing (up to the limit under **Storage**, 1 GB by default, about 16,000 cards), tells the computer which clips it has, and the computer sends only the missing ones, many clips to a file. The phone deletes those files from the mailbox as soon as it has them, and the mailbox holds at most about 80 MB for you at a time: on a first setup, the rest follows once the phone has fetched what's waiting. Downloads over 50 MB ask first, so you can wait for Wi-Fi. The list itself is compressed and only downloaded when it changed.
 
-**What runs on your computer when Anki is closed.** Audio Review never runs in secret; each of these shows in Settings and can be turned off:
-- **Making audio and sending**: after you close Anki, with a small progress window you can pause or stop.
+**What runs by itself.** Audio Review never runs in secret:
+- **While Anki is open:** after a sync, a review session or opening Anki, it sends your card list if your cards changed. That takes a few seconds, never makes audio, and shows in the Audio Review box on Anki's main screen, with a **Stop** button while it runs.
+- **When Anki closes:** the same send, in a small window. If **Make new audio by itself when I close Anki** is on (Settings ▸ Options), it also makes missing audio while plugged in, in that window, which you can pause or stop. Turn it off to make audio only when you press **Make audio for today and tomorrow**.
+- **Only one job at a time.** If you press a button while something is running, its window says it's waiting, then carries on.
 - **Nothing else.** Earlier versions added a 4:30 am task ("Car Review morning list") and kept a plugged-in laptop awake for it; this version removes that task the first time it sends.
 
 **Your stats.** The phone's home screen shows today: cards, minutes and the share of reviews you got right (per deck), each session (headphones, remote, screen or car), and the past week's days. These stay on the phone. In Anki, **Tools ▸ Audio Review ▸ Audio stats** shows up to 10 recent sessions, audio vs Anki retention per deck over the last 7 and 30 days (mature and young separately), and where the drive's time went: listening, your thinking and the phone's own delay. The phone measures those times for each clip (times only, no card text) and sends them along with your answers.

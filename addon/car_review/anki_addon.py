@@ -93,14 +93,15 @@ def missing_audio(pack: dict) -> int:
 _last_sent_mod = None  # the collection's modified time when the last list was sent
 
 
-def start_send(pack: dict, voice: bool) -> None:
-    """Hand the list to the helper. A window only appears when there's audio to make; a quick
-    send (a few seconds) runs without one."""
+def start_send(pack: dict, voice: bool, window: bool = False) -> None:
+    """Hand the list to the helper. Making audio always shows a window, and so does anything that
+    runs after Anki closes (window=True). A quick send while Anki is open (a few seconds) runs
+    without one and shows in the Audio Review box on Anki's main screen."""
     global _last_sent_mod
     pack["voice_missing"] = voice
     PACK.parent.mkdir(parents=True, exist_ok=True)
     PACK.write_text(json.dumps(pack), encoding="utf-8")
-    quiet = not (voice and missing_audio(pack))
+    quiet = not window and not (voice and missing_audio(pack))
     start_helper("send", "--pack", str(PACK), *(["--no-window"] if quiet else []))
     try:
         _last_sent_mod = mw.col.mod if mw.col else None
@@ -131,6 +132,20 @@ def remember_settings() -> None:
             marker.unlink()
     except Exception as err:  # never let this get in the way of sending
         print(f"Audio Review: couldn't save the settings for the next day's list: {err}")
+
+
+def audio_label(days_ahead: int) -> str:
+    """The button that makes the audio, by hand: 'Make audio for today and tomorrow'."""
+    return "Make audio for today and tomorrow" if days_ahead == 1 else f"Make audio for the next {days_ahead + 1} days"
+
+
+def stop_running() -> None:
+    """Stop whatever Audio Review is doing in the background (Anki's box ▸ Stop)."""
+    try:
+        run_helper("stop")
+        tooltip("Audio Review stopped. Audio made so far is kept.", period=5000)
+    except Exception as err:  # noqa: BLE001
+        showWarning(f"Couldn't stop it: {err}")
 
 
 def build(col) -> dict:
@@ -190,7 +205,7 @@ def prepare_audio() -> None:
             showInfo(no_cards_message(pack))
             return
         missing = missing_audio(pack)
-        start_send(pack, voice=True)
+        start_send(pack, voice=True, window=True)  # pressed by hand: always show what it's doing
         tooltip(f"Making audio for {missing} cards, then sending {len(pack['cards'])} to your phone. "
                 "Progress shows in its own window.", period=8000)
 
@@ -269,7 +284,7 @@ def on_close() -> None:
         if not setting("decks") or not mw.col or not helper_python().exists():
             return
         pack = build(mw.col)
-        start_send(pack, voice=bool(setting("auto_voice")) and on_charger())
+        start_send(pack, voice=bool(setting("auto_voice")) and on_charger(), window=True)
     except Exception as err:  # closing Anki must never fail because of Audio Review
         print(f"Audio Review: couldn't send on close: {err}")
 
@@ -609,7 +624,7 @@ def setup() -> None:
     for label, fn in (("Settings…", open_settings_menu),
                       (None, None),
                       ("Send to phone", send_to_car),
-                      (f"Prepare audio (next {days} days)", prepare_audio),
+                      (audio_label(days), prepare_audio),
                       ("Make audio for whole decks…", prepare_whole_decks),
                       ("Apply phone answers…", apply_car_grades),
                       ("Pair phone…", pair_phone),
@@ -630,7 +645,7 @@ def setup() -> None:
     gui_hooks.sync_did_finish.append(on_sync_finished)
     gui_hooks.profile_will_close.append(on_close)
     gui_hooks.state_did_change.append(on_state_change)
-    main_bar.setup({"send": send_to_car, "prepare": prepare_audio, "check": apply_car_grades,
+    main_bar.setup({"send": send_to_car, "prepare": prepare_audio, "check": apply_car_grades, "stop": stop_running,
                     "settings": open_settings_menu, "pair": pair_phone}, setting)
     # No timer: like Anki itself, Audio Review syncs when Anki syncs, opens and closes, so a laptop
     # left open all day makes no requests in between.

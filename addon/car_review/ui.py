@@ -39,6 +39,7 @@ class Progress:
         self.auto_close = False        # close the window shortly after finishing (quick sends)
         self.paused = False            # paused by the user
         self.stopped = False           # stop asked by the user
+        self.windowless = False        # running with no window (quick sends while Anki is open)
         self.started = time.time()
         self._recent: deque[float] = deque(maxlen=40)  # times of the last finished items
         self._resume = threading.Event()

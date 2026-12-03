@@ -22,6 +22,7 @@ import gzip
 import hashlib
 import json
 import os
+import subprocess
 import secrets
 import sys
 import time
@@ -46,9 +47,14 @@ RESEND_AFTER = 36 * 3600          # the relay deletes files after 3 days: refres
 # back never needs voicing again.
 
 
+_job_started = None  # when the job running in this process began (Anki's box shows it)
+
+
 def write_status(**fields) -> None:
     HOME.mkdir(parents=True, exist_ok=True)
     fields["updated"] = int(time.time())
+    if _job_started:
+        fields["started"] = _job_started
     STATUS.write_text(json.dumps(fields))
 
 
@@ -432,8 +438,15 @@ def send(pack_path: Path, progress: Progress) -> None:
                             "(Tools ▸ Audio Review ▸ Pair phone).")
         return
     if not take_lock():
-        progress.finish("Another Audio Review send is already running; it will pick up this newer list.")
-        return
+        if progress.windowless:
+            # A quick send while another job runs: that job picks up this newer list itself.
+            progress.finish("Another Audio Review job is already running; it will pick up this newer list.")
+            return
+        if not wait_turn(progress):
+            return
+    global _job_started
+    _job_started = int(time.time())
+    write_status(**dict(read_file_json(STATUS), state="sending", unchanged=False, newer_elsewhere=None, made=0))
     pairing = load_pairing()
     relay = Relay(pairing)
     voice = Voice()
@@ -519,7 +532,8 @@ def send(pack_path: Path, progress: Progress) -> None:
                      if here.get(c["cid"]) != (c["q_audio"], c["a_audio"])]
             cards = pack["cards"] + extra
             # Once asked to make audio (Prepare audio), a newer quick list (closing Anki) keeps it going.
-            voicing = voicing or pack.get("voice_missing", True)
+            # Making audio takes a while and uses power, so only a job with a window does it.
+            voicing = voicing or (pack.get("voice_missing", True) and not progress.windowless)
             progress.title = "Audio Review: making audio and sending" if voicing else "Audio Review: sending to your phone"
 
             # The few spoken cues first: made when voicing, sent whenever they're ready.
@@ -649,8 +663,53 @@ def send(pack_path: Path, progress: Progress) -> None:
         LOCK.unlink(missing_ok=True)
 
 
+def stop_running() -> bool:
+    """End the job holding the lock (Anki's box ▸ Stop). Audio already made stays in the cache."""
+    try:
+        pid = int(LOCK.read_text())
+    except (OSError, ValueError):
+        return False
+    if not pid_alive(pid):
+        LOCK.unlink(missing_ok=True)
+        return False
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True,
+                       creationflags=subprocess.CREATE_NO_WINDOW)
+    else:
+        os.kill(pid, 15)
+    LOCK.unlink(missing_ok=True)
+    write_status(**dict(read_file_json(STATUS), state="stopped"))
+    log(f"stopped the running job (pid {pid}) from Anki")
+    return True
+
+
+def wait_turn(progress: Progress) -> bool:
+    """Wait, with the window saying so, until the job that's running now finishes. False if the
+    user pressed Stop meanwhile. One job at a time: two would make audio side by side."""
+    log("waiting for the Audio Review job that's already running")
+    progress.phase = "Waiting for the Audio Review job that's already running to finish…"
+    while not take_lock():
+        if progress.stopped:
+            progress.finish("Stopped before it started.")
+            return False
+        time.sleep(2)
+    progress.phase = ""
+    return True
+
+
 def prepare(pack_path: Path, progress: Progress) -> None:
     """Make audio ahead of time (nearest due date first) without uploading anything."""
+    global _job_started
+    if not take_lock() and not wait_turn(progress):
+        return
+    _job_started = int(time.time())
+    try:
+        _prepare(pack_path, progress)
+    finally:
+        LOCK.unlink(missing_ok=True)
+
+
+def _prepare(pack_path: Path, progress: Progress) -> None:
     pack = json.loads(pack_path.read_text(encoding="utf-8"))
     cards = sorted(pack["cards"], key=lambda c: c["due_day"])
     todo: dict[str, str] = {}
@@ -824,6 +883,7 @@ def main() -> None:
     pr.add_argument("--pack", type=Path, required=True)
     pr.add_argument("--no-window", action="store_true", help="don't show the progress window")
     sub.add_parser("status", help="print the last progress report")
+    sub.add_parser("stop", help="stop the Audio Review job that's running (audio made so far is kept)")
     sub.add_parser("link", help="print the phone pairing link")
     sub.add_parser("repair", help="forget the old phone: delete its box and make a new pairing")
     sub.add_parser("engine", help="print which voice engine is installed (onnx, torch or none)")
@@ -849,6 +909,7 @@ def main() -> None:
     if args.cmd in ("send", "prepare"):
         title = "Audio Review: sending to your phone" if args.cmd == "send" else "Audio Review: making audio ahead"
         progress = Progress(title)
+        progress.windowless = args.no_window
         work = (lambda p: send(args.pack, p)) if args.cmd == "send" else (lambda p: prepare(args.pack, p))
         if args.no_window:
             work(progress)
@@ -860,6 +921,8 @@ def main() -> None:
         os._exit(0)
     elif args.cmd == "status":
         print(STATUS.read_text() if STATUS.exists() else "{}")
+    elif args.cmd == "stop":
+        print(json.dumps({"stopped": stop_running()}))
     elif args.cmd == "link":
         forget_what_phone_has()  # a phone may be (re)pairing, with no audio yet
         print(pairing_link(load_pairing()))

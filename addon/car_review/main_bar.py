@@ -91,9 +91,21 @@ def _sent_line() -> str:
         line += f", {unvoiced:,} without audio yet"
     if state == "stopped":
         line += " (stopped early)"
-    if _helper_running():
-        line += ". Still working…"
     return line + "."
+
+
+def _working_line() -> str:
+    """While Audio Review is doing something in the background, say so plainly, with Stop."""
+    if not _helper_running():
+        return ""
+    s = _read(STATUS)
+    made = s.get("made", 0)
+    what = ("making audio" if s.get("state") in ("preparing audio ahead", "paused (on battery)") or made
+            else "sending your cards")
+    since = _when(s.get("started") or s.get("updated", 0))
+    return (f"<div class=crb-working>⏳ <b>Working now: {what}</b>"
+            + (f" ({made:,} new clips so far)" if made else "") + f". <span class=crb-dim>Started {since}.</span> "
+            + _button("stop", "Stop", "Stop it now. Audio made so far is kept.") + "</div>")
 
 
 def _phone_line() -> str:
@@ -115,6 +127,19 @@ def _phone_line() -> str:
     return "Phone " + "; ".join(parts) + f". <span class=crb-dim>(Checked {_when(p.get('checked', 0))}.)</span>"
 
 
+def _auto_hint() -> str:
+    """Exactly what runs without a button press."""
+    audio = ("New audio is made after Anki closes while plugged in, in a window you can stop (Settings ▸ Options)."
+             if _setting("auto_voice") else "Audio is only made when you press Make audio.")
+    return ("By itself, Audio Review only sends your card list when Anki syncs, opens or closes, if your cards "
+            f"changed: a few seconds, shown here. {audio} The phone downloads when you tap Sync.")
+
+
+def _audio_label() -> str:
+    days = int(_setting("days_ahead") or 1)
+    return "Make audio for today and tomorrow" if days == 1 else f"Make audio for the next {days + 1} days"
+
+
 def _button(action: str, label: str, title: str) -> str:
     return (f"<button onclick=\"pycmd('carreview:{action}');return false;\" title=\"{html.escape(title)}\">"
             f"{html.escape(label)}</button>")
@@ -128,10 +153,10 @@ def bar_html() -> str:
         body = "No phone is paired with this computer yet."
         buttons = _button("pair", "Pair phone…", "Show the QR code to scan with your iPhone")
     else:
-        body = f"<div>{_sent_line()}</div><div>{_phone_line()}</div>"
+        body = f"{_working_line()}<div>{_sent_line()}</div><div>{_phone_line()}</div>"
         buttons = (_button("send", "Send to phone", "Send today's and tomorrow's cards that already have audio")
-                   + _button("prepare", "Make audio and send",
-                             "Make the missing audio for the coming days (while plugged in), then send")
+                   + _button("prepare", _audio_label(),
+                             "Make the missing audio for these cards now (while plugged in), with a progress window, then send")
                    + _button("check", "Check phone",
                              "See what the phone has downloaded, and pick up its phone answers")
                    + _button("settings", "Settings…", "Audio Review settings"))
@@ -142,6 +167,8 @@ def bar_html() -> str:
   border: 1px solid rgba(128,128,128,.35); border-radius: 8px; font-size: .92em; line-height: 1.45; }}
 #{BAR_ID} .crb-title {{ font-weight: 600; margin-bottom: .25em; }}
 #{BAR_ID} .crb-dim {{ opacity: .65; }}
+#{BAR_ID} .crb-working {{ margin: 0 0 .35em; padding: .35em .6em; border-radius: 6px; background: rgba(79,140,255,.12); }}
+#{BAR_ID} .crb-working button {{ margin-left: .4em; }}
 #{BAR_ID} .crb-warn {{ color: #c0392b; }}
 #{BAR_ID} .crb-buttons {{ margin-top: .55em; display: flex; flex-wrap: wrap; gap: .4em; }}
 #{BAR_ID} .crb-hint {{ margin-top: .5em; font-size: .85em; opacity: .65; }}
@@ -149,8 +176,7 @@ def bar_html() -> str:
 <div class="crb-title">🎧 Audio Review</div>
 {body}
 <div class="crb-buttons">{buttons}</div>
-<div class="crb-hint">Sends by itself when Anki syncs, opens or closes (only if your cards changed).
-The phone downloads when you tap Sync, when Anki's day changes, and after Stop.</div>
+<div class="crb-hint">{_auto_hint()}</div>
 </div>"""
 
 
@@ -161,8 +187,8 @@ def _signature() -> tuple:
         except OSError:
             return 0
 
-    # The minute too, so "just now" and "today" stay right.
-    return (mtime(STATUS), mtime(PHONE), mtime(LOCK), PAIRING.exists(), bool(_setting("decks")),
+    # The minute too, so "just now" and "today" stay right; and whether a job is still running.
+    return (mtime(STATUS), mtime(PHONE), mtime(LOCK), LOCK.exists(), PAIRING.exists(), bool(_setting("decks")),
             int(time.time() // 60))
 
 
