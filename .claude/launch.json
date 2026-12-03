@@ -1,0 +1,37 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "audio-review-web",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8765",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "docs"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "relay-local",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "relay/node_modules/wrangler/bin/wrangler.js",
+        "dev",
+        "--config",
+        "relay/wrangler.toml",
+        "--local",
+        "--port",
+        "8787",
+        "--ip",
+        "127.0.0.1",
+        "--persist-to",
+        "relay/.wrangler/state"
+      ],
+      "port": 8787
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+# Roadmap, numbers and open decisions
+
+## Goals (the maintainer's)
+- Anyone with any deck can use it, not only AnKing users. Shared or duplicate cards must never clash.
+- Stay free as long as possible and scale to thousands of users (hypothetically ~100k). If hosting ever costs money, the maintainer would pay for Cloudflare's $5/month plan and add a small donate link.
+- Sync feels like Anki's: the user syncs; no hourly limits, no popups, nothing hidden.
+- Nothing is published (AnkiWeb, public release) until the maintainer has tested it in real life and says so. The listing draft is in `ankiweb/listing.md`.
+
+## Measured numbers
+**Relay usage** (one heavy user, November 2026):
+- Before the lean-sync work: ~120 requests a day. Afterwards: ~10–25, and an unchanged send makes 0.
+- Audio: ~31 KB per clip, 62 KB per card. A first setup is ~60–125 MB; daily new audio falls to a few MB once a deck is covered.
+- Capacity estimate:
+  - The free plan's 100k Worker requests a day ≈ 4,000–10,000 daily users.
+  - The $5 plan ≈ 20–30k.
+  - 100k daily users ≈ $15–40/month.
+- D1 storage is fine because audio only passes through.
+
+**Voice speed** (seconds per clip):
+| Computer | Engine | s/clip |
+|---|---|---|
+| Slow laptop | PyTorch (early installs) | 4.5, and loading can take ~280 s |
+| Slow laptop | ONNX, 3 threads (what setup installs; 8 threads no faster) | 1.8 |
+| Desktop | ONNX, processor | ~1 |
+| Desktop | NVIDIA (CUDA) | ~0.37 (about 970 clips in 6 minutes) |
+
+**Real use:**
+- Heavy users answer 250–400 cards a session.
+- Cars pass about one button press a second; faster presses are lost.
+- Reviews right by audio ran 81–90%, similar to in Anki.
+
+## Open decisions and next steps
+1. **AMD/Intel graphics cards:** DirectML fails on Kokoro's ConvTranspose layers. Plan: rewrite those layers in the ONNX graph (zero-insert upsample + Conv, the same maths), check the waveform matches on the processor, then run on DirectML.
+2. **Shared audio library** for common decks (AnKing), needing a payment method on Cloudflare (still $0) for R2 (10 GB free, no egress fees):
+   - Convergent encryption: key = HKDF(spoken text), name = hash of the key. Personal cards never match anyone else's, and the relay still can't read clips.
+   - Write-once, with a "re-voice this card myself" fallback.
+   - Saves hours of voicing for new users; ~6 GB for a fully used AnKing deck.
+   - Without a card: shard across up to 10 free D1 databases.
+3. **Before going public:**
+   - Per-stranger limits on the relay (box creation and quota).
+   - A GitHub Action that deploys the relay on push (needs a Cloudflare API token secret).
+   - The GitHub org name contains "Anki", a trademark: moving orgs would change the app's address again.
+4. **Ideas parked:** respellings for names the voice gets wrong; a per-card "doesn't sound right" re-voice; spoken "next card in N minutes" cues. A native iOS app isn't needed unless the web app hits a wall.
+
+## History (highlights)
+- **Oct 2026:** first version, for the car.
+- **Early Nov:**
+  - Next-day lists replaced the 4:30 am task.
+  - Lean sync (0 requests when unchanged); walking mode and remote keys.
+  - NVIDIA voice.
+  - Anki's main-screen box.
+  - Renamed **Car Review → Audio Review** (Nov 5).
+- **Dec 3:**
+  - Several computers, one phone (join code).
+  - Nothing hidden: no audio without a window, Stop in Anki's box.
+  - A clearer settings window (Save fixed).
+  - Pocket lock, study-time estimate and self-update on the phone (v21–v26).

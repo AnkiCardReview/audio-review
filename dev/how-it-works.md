@@ -1,0 +1,71 @@
+# How Audio Review works (developer notes)
+
+What each part does and why, including the decisions that aren't obvious from the code. The user-facing version is `help/how-it-works.md`.
+
+## The flow
+```
+Anki (computer)                         Relay (encrypted mailbox)           Phone (Home Screen web app)
+builder.build_pack → outbox/pack.json
+helper send: next-day list, audio  ──►  list, list-info, audio/b-*  ──►  sync: list + bundles, plays cards
+apply.py ◄── helper fetch-grades   ◄──  grades/<day>-<phone>         ◄──  answers at Stop / end of session
+```
+Everything is encrypted on the devices (AES-256-GCM, keys from one pairing secret via HKDF in `pairing.py` and the same scheme in `app.js`). The relay only sees scrambled bytes and file names that reveal nothing (`audio_name` is an HMAC).
+
+## Computer side (`addon/car_review/`)
+**Two Pythons.** `anki_addon.py`, `settings.py`, `main_bar.py`, `builder.py`, `apply.py`, `speech.py`, `stats.py` and `voice_setup.py` run inside Anki (standard library, `aqt`/`anki`, `requests` only). `helper.py`, `voice.py`, `morning.py` and `ui.py` run as separate processes in the helper's own Python (`~/CarReview/venv`, made by voice setup), so they're live as soon as the files are copied; in-Anki code needs an Anki restart. `common.py` and `pairing.py` are standard-library only and shared.
+
+**Building the list** (`builder.build_pack`): Anki's own queue, one deck block at a time in the user's play order: reviews and learning cards only (no new cards), cloze only. Cards that don't work as audio are skipped (images, tables, "shown/labeled/arrow" wording, AnKing "one by one", over 60 words, tagged `audio-review::skip` or the old `car-review::skip`). The pack carries `made_at`, `col_mod` (the collection's modified time) and `anki_today`.
+
+**Speech** (`speech.py`): rules, no AI. A clip's name is sha256(voice | version | spoken text), so identical text is shared across cards and any change makes a new clip. A cloze part joined to a word (`{{c1::hypo}}kalemia`) answers with the whole word.
+
+**The next day's list** (`morning.build_next_day_pack`): made with every send, on a temporary copy of the collection shifted one day (crt −1 day, `lrt` moved to 30 min after the next rollover, intraday learning shifted by tomorrow's real length, so daylight saving is handled). The phone switches to it at Anki's rollover (`rollList`), so the computer can be off in the morning. It matched the real next-morning queue exactly whenever no reviews happened in between. This replaced a 4:30 am scheduled task (the `morning` command now just removes that old task, named "Car Review morning list").
+
+**Sending** (`helper send`), in order:
+1. Takes the one-job-at-a-time lock (`helper.lock`). A job with a window that finds it held **waits visibly** (`wait_turn`). A windowless quick send hands off and exits.
+2. **Zero requests** if the pack fingerprint (order-insensitive, without `made_at`/`col_mod`) is unchanged, the last send was complete, and it's under 36 h old.
+3. One mailbox listing. "have" (the clips the phone holds) is downloaded only if its stamp changed (`have.json` cache).
+4. **Several computers:** reads `list-info` only if another computer wrote it (each computer remembers the relay's `updated` for its own note). If that computer's `col_mod` is newer, this send stops and says so (`newer_elsewhere` in status.json).
+5. Makes missing audio (only if asked and only in a job with a window), nearest due first. A card counts as ready if the phone already holds its clips, even if this computer never made them, so audio is never made twice across computers.
+6. Uploads clips the phone lacks in ~1.8 MB bundles, keeping at most 80 MB waiting in the mailbox (the relay allows 100 MB). The rest goes once the phone has fetched.
+7. Uploads the gzipped list (only if its fingerprint changed, or another computer's list is there) plus `list-info` {computer id, name, col_mod, made_at}.
+
+**When it sends:** after Anki's sync, on opening and closing Anki, after a review session, and on **Send to phone**. While Anki is open these are quick windowless sends that never make audio and show in Anki's Audio Review box. On closing Anki the send always has a window, and it makes audio too if "Make audio by itself when I close Anki" (`auto_voice`) is on and the computer is plugged in. **Make audio for today and tomorrow** (`prepare_audio`) always opens a window. **Make audio for whole decks** voices every playable card, soonest due first, into the cache only (it reaches the phone with later sends), with a time estimate from `voice-speed.json`.
+
+**Applying answers** (`apply.py`): every answer goes through Anki's own answer function with the time it was pressed on the phone, so FSRS/SM-2, learning steps, the load balancer, leeches and burying behave as in Anki. Revlog ids equal the phone's answer times. Answers are skipped if the card was reviewed anywhere after the list was made, deleted, suspended, moved or in another state. The collection config `carReviewApplied` records what was applied (it syncs with the collection, so no computer applies an answer twice). Before applying, `claim-grades` leaves `claims/<computer id>` in the mailbox. If another computer claimed the same files in the last 10 minutes and earlier, this one backs off. A backup is made first, and Edit ▸ Undo reverts the lot.
+
+**Anki's main-screen box** (`main_bar.py`): shows the last send (`status.json`), the phone's state as of the last send or check (`phone.json`: audio waiting in the mailbox, answers waiting, when the phone last reported clips), and "⏳ Working now… [Stop]" while the helper holds the lock (`helper stop` ends that process). It never contacts the relay itself: a 3-second timer only looks at file times.
+
+**Settings** (`settings.py`): the first time, a guided setup (Welcome, Decks, Voice, Phone & computers, Options, Done). Afterwards Settings shows just Decks, Voice, Phone & computers, Options, with Save and Cancel. The settings the helper needs are copied to `~/CarReview/morning.json`.
+
+**Pairing and several computers:**
+- Pairing: one random 32-byte secret, shown as a QR link `…/audio-review/#pair=<code>` (the part after `#` never reaches a server). Box id, write key, encryption key and name key are derived from it.
+- **Add another computer** (`helper join-offer`): makes a new code with `secrets.choice`: 10 symbols from an alphabet without 0/O/1/I/L, about 50 bits. The code goes through PBKDF2 (300,000 rounds) to a throwaway pairing. The real pairing code is uploaded, encrypted, into that throwaway box with a timestamp.
+- **Join from another computer** (`helper join CODE`): derives the same throwaway box, reads and decrypts it, refuses it if older than 30 minutes, saves the pairing and deletes the box (one use). Closing the code window on the first computer also deletes it (`join-cancel`). Leftovers are deleted by the relay after 3 days.
+- No relay change was needed, and the phone isn't involved. **Make a new code** deletes the mailbox, so joined computers must join again.
+
+**Voice** (`voice.py`, `voice_setup.py`): Kokoro "Heart" (af_heart) through kokoro-onnx on ONNX Runtime, with misaki for pronunciation. It's installed into `~/CarReview` by voice setup (uv, Python 3.12, hash-pinned packages, the fp16 model; about 340 MB). Threads: `voice_threads` (default 3). NVIDIA: onnxruntime-gpu with CUDA 13 + cuDNN 9 from `gpu-nvidia-requirements.txt` (about 1.3 GB, hash-pinned). The card is tested, and audio falls back to the processor with the reason in `voice-device.json`. AMD/Intel via DirectML fails on Kokoro's ConvTranspose layer (see the roadmap). An older PyTorch engine is still supported for early installs.
+
+**Files in `~/CarReview`** (per computer, never copied between computers): `venv`, `voice`, `audio-cache` (kept forever), `pairing.json`, `computer.json` (random id + computer name), `outbox/pack.json`, `status.json`, `phone.json`, `list-sent.json`, `have.json`, `bundles.json`, `last-sent.json`, `voice-speed.json`, `voice-device.json`, `morning.json`, `helper.lock`, `helper.log`, `setup.log`, `inbox/`, `timing/`.
+
+## Phone (`docs/app.js`)
+- **Storage:** IndexedDB (`car-review`: `kv` and `audio` stores) and localStorage. A Home Screen app on iPhone has its own storage, separate from Safari.
+- **Sync** (`runSync`): on tap, by itself when opened on a new Anki day or with answers waiting, and after Stop. Order: upload answers, then fetch the list if it changed (`?since=`), then the audio bundles, delete them from the mailbox in one batch POST (90 names max), and upload "have".
+  - Uploads are POSTs with the write key as the body's first line, so no CORS preflight.
+  - Downloads over 50 MB ask first. Clips are kept up to the storage limit (`audioLimit`, default 1 GB), oldest used first.
+- **Playing:** a looping near-silent clip keeps iOS sending ⏮ ⏭ to the page (Media Session).
+  - ⏭ shows the answer, then Good. ⏮ is Again, or on a question repeats it. ⏮⏮ goes back a card. ⏮⏮⏮ skips the card as not audio-friendly.
+  - Presses within 2.3 s of each other count toward a double or triple. Some cars pass at most one press a second.
+  - Learning cards come back after their steps, following Anki's learn-ahead limit.
+- **On screen:** walking mode makes two big halves (left Again/repeat, right answer/Good, swipe right = back a card). Remote keys are customizable (default G/Space/→ forward, J/1/← Again, K/Z back, H/R repeat, L lock). The **pocket lock** (hold 🔒) blacks out the screen and ignores touches while keys still work: a locked iPhone doesn't pass keyboard keys to web apps, so the screen must stay on.
+- **Stats** (kept on the phone only):
+  - Today: cards, minutes, reviews right per deck (from the first answer of the day, `state.first`), sessions, past days.
+  - **Study-time estimate:** answers per card × seconds per answer, from the last 14 days.
+  - "From" shows which computer sent the list.
+- **Self-update:** GitHub Pages lets phones cache for 10 minutes, so on opening the app fetches its page past the cache (at most every 10 minutes) and reloads once if it names a newer `app.js?v=`.
+- **Old address:** `ankicardreview.github.io/car-review/` is a separate tiny repo (`AnkiCardReview/car-review`) that forwards to `/audio-review/`, keeping the `#hash`.
+
+## Relay (`relay/src/index.js`)
+- A box is named by a hash of the pairing secret. The first write records a hash of the write key; later writes must match.
+- Files older than 3 days are deleted daily. Each box is capped at 100 MB and 600 writes a day.
+- Listings read only the matching index range. D1's free plan allows 100 bound values per query, hence the 90-name batch delete.
+- The Worker's 100k requests a day is the free limit that bites first (see the roadmap).
