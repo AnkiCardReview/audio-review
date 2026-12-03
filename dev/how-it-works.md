@@ -18,7 +18,15 @@ Everything is encrypted on the devices (AES-256-GCM, keys from one pairing secre
 
 **Speech** (`speech.py`): rules, no AI. A clip's name is sha256(voice | version | spoken text), so identical text is shared across cards and any change makes a new clip. A cloze part joined to a word (`{{c1::hypo}}kalemia`) answers with the whole word.
 
-**The next day's list** (`morning.build_next_day_pack`): made with every send, on a temporary copy of the collection shifted one day (crt −1 day, `lrt` moved to 30 min after the next rollover, intraday learning shifted by tomorrow's real length, so daylight saving is handled). The phone switches to it at Anki's rollover (`rollList`), so the computer can be off in the morning. It matched the real next-morning queue exactly whenever no reviews happened in between. This replaced a 4:30 am scheduled task (the `morning` command now just removes that old task, named "Car Review morning list").
+**The next day's list** (`morning.build_next_day_pack`): made with every send, on a temporary copy of the collection shifted one day (crt −1 day, `lrt` moved to 30 min after the next rollover, intraday learning shifted by tomorrow's real length, so daylight saving is handled). The phone switches to it at Anki's rollover (`rollList`), so the computer can be off in the morning. It matched the real next-morning queue exactly whenever no reviews happened in between.
+- **Anki's engine in the helper's Python.** This needs the `anki` package, the same version as the user's Anki, inside `~/CarReview/venv`. Voice setup never installed it until December 2026, so the desktop never made a next-day list: 43 sends since 5 November all logged "No module named 'anki'". Since then:
+  - The add-on records its Anki version (`anki.buildinfo.version`, e.g. "26.09.4") in `morning.json` as `anki_version`, before it starts the helper.
+  - `morning.engine_needed()` compares it with the installed package ("26.09.4" equals "26.9.4").
+  - If they differ, `helper.add_anki_engine` runs `uv pip install anki==<version>` into the helper's own Python. That's 5 small packages, about 1 s and 30 MB. It only happens in a send with a window (closing Anki always has one); a quick send leaves it out and says so in helper.log.
+  - A failure is remembered in `anki-engine.json` and retried a day later.
+  - So an Anki update is handled the next time Anki closes.
+  - Voice setup also installs it.
+  - It can't be hash-pinned, because it has to match whichever Anki the user runs. uv checks it against PyPI's fingerprints instead. This replaced a 4:30 am scheduled task (the `morning` command now just removes that old task, named "Car Review morning list").
 
 **Sending** (`helper send`), in order:
 1. Takes the one-job-at-a-time lock (`helper.lock`). A job with a window that finds it held **waits visibly** (`wait_turn`). A windowless quick send hands off and exits.
@@ -45,7 +53,7 @@ Everything is encrypted on the devices (AES-256-GCM, keys from one pairing secre
 
 **Voice** (`voice.py`, `voice_setup.py`): Kokoro "Heart" (af_heart) through kokoro-onnx on ONNX Runtime, with misaki for pronunciation. It's installed into `~/CarReview` by voice setup (uv, Python 3.12, hash-pinned packages, the fp16 model; about 340 MB). Threads: `voice_threads` (default 3). NVIDIA: onnxruntime-gpu with CUDA 13 + cuDNN 9 from `gpu-nvidia-requirements.txt` (about 1.3 GB, hash-pinned). The card is tested, and audio falls back to the processor with the reason in `voice-device.json`. AMD/Intel via DirectML fails on Kokoro's ConvTranspose layer (see the roadmap). An older PyTorch engine is still supported for early installs.
 
-**Files in `~/CarReview`** (per computer, never copied between computers): `venv`, `voice`, `audio-cache` (kept forever), `pairing.json`, `computer.json` (random id + computer name), `outbox/pack.json`, `status.json`, `phone.json`, `list-sent.json`, `have.json`, `bundles.json`, `last-sent.json`, `voice-speed.json`, `voice-device.json`, `morning.json`, `helper.lock`, `helper.log`, `setup.log`, `inbox/`, `timing/`.
+**Files in `~/CarReview`** (per computer, never copied between computers): `venv`, `voice`, `audio-cache` (kept forever), `pairing.json`, `computer.json` (random id + computer name), `outbox/pack.json`, `status.json`, `phone.json`, `list-sent.json`, `have.json`, `bundles.json`, `last-sent.json`, `voice-speed.json`, `voice-device.json`, `morning.json`, `anki-engine.json`, `helper.lock`, `helper.log`, `setup.log`, `inbox/`, `timing/`.
 
 ## Phone (`docs/app.js`)
 - **Storage:** IndexedDB (`car-review`: `kv` and `audio` stores) and localStorage. A Home Screen app on iPhone has its own storage, separate from Safari.

@@ -2,7 +2,9 @@
 the new day's exact queue in the morning without the computer being on.
 
 It opens a temporary COPY of the collection with Anki's engine (the `anki` package, same version
-as your Anki), so the real collection is never touched. Anki writes `morning.json` (profile,
+as your Anki), so the real collection is never touched. That engine lives in Audio Review's own
+Python: voice setup adds it, and the helper adds it again when Anki has been updated (see
+helper.next_day; only in a send with a window). Anki writes `morning.json` (profile,
 collection path, decks) every time it sends a list, so this always uses your current settings.
 
 On the copy, Anki's "today" moves one day on (unburying, daily limits and due cards then work
@@ -19,8 +21,10 @@ removes that task from computers that still have it.
 
 from __future__ import annotations
 
+import importlib.metadata
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -38,7 +42,8 @@ EARLY_IN_THE_DAY = 30 * 60  # the next day's list is as Anki would make it this 
 
 
 def save_settings(**fields) -> None:
-    """Called by the add-on with profile, collection path, decks, days_ahead, auto_voice, rollover."""
+    """Called by the add-on with profile, collection path, decks, days_ahead, auto_voice, rollover,
+    voice settings and anki_version."""
     HOME.mkdir(parents=True, exist_ok=True)
     SETTINGS.write_text(json.dumps(fields))
 
@@ -47,6 +52,30 @@ def _settings() -> dict:
     if not SETTINGS.exists():
         raise RuntimeError("Audio Review hasn't sent a list from Anki yet, so it doesn't know your decks.")
     return json.loads(SETTINGS.read_text())
+
+
+def _same_version(a: str, b: str) -> bool:
+    """'26.09.4' (Anki's own spelling) and '26.9.4' (the package's) are the same version."""
+    def norm(v: str) -> str:
+        return re.sub(r"(?<![0-9])0+(?=[0-9])", "", v.strip())
+    return norm(a) == norm(b)
+
+
+def engine_needed() -> str | None:
+    """The Anki version to add to this Python for the next day's list, or None when it already has
+    it. The add-on records the Anki it runs in (morning.json); the engine must be the same version,
+    or the next day's queue could differ from Anki's."""
+    try:
+        wanted = _settings().get("anki_version")
+    except (RuntimeError, OSError, ValueError):
+        return None
+    if not wanted:
+        return None  # an add-on from before this was recorded: use whatever engine is here
+    try:
+        have = importlib.metadata.version("anki")
+    except importlib.metadata.PackageNotFoundError:
+        return wanted
+    return None if _same_version(have, wanted) else wanted
 
 
 def _stamp(source: Path) -> tuple:

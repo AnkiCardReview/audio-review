@@ -20,6 +20,7 @@ import argparse
 import ctypes
 import gzip
 import hashlib
+import importlib
 import json
 import os
 import subprocess
@@ -404,11 +405,50 @@ def log(text: str) -> None:
     print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {text}", file=sys.stderr, flush=True)
 
 
-def next_day(pack: dict) -> dict | None:
+ENGINE_TRIED = HOME / "anki-engine.json"  # the last failed try at adding Anki's engine
+ENGINE_RETRY_AFTER = 24 * 3600
+
+
+def add_anki_engine(version: str, progress: Progress | None) -> bool:
+    """Add Anki's engine (the version of the Anki that sent the list) to this Python, for the next
+    day's list. Only in a send with a window (nothing hidden): a quick send while Anki is open
+    leaves it for the window when Anki closes. After a failure (offline, a version PyPI doesn't
+    have), tries again a day later rather than at every send."""
+    from . import voice_setup
+
+    if progress is None or progress.windowless:
+        log(f"next day's list: not made (this needs Anki's engine {version} in Audio Review's Python; "
+            "it's added the next time Anki closes)")
+        return False
+    tried = read_file_json(ENGINE_TRIED)
+    if tried.get("version") == version and time.time() - tried.get("at", 0) < ENGINE_RETRY_AFTER:
+        log(f"next day's list: not made (adding Anki's engine {version} failed recently; tries again tomorrow)")
+        return False
+    progress.event(f"Adding Anki's engine ({version}) for tomorrow's list: once per Anki version.")
+    phase = progress.phase
+    try:
+        voice_setup.install_anki_engine(version, lambda label, _done: setattr(progress, "phase", label),
+                                        lambda: progress.stopped, python=Path(sys.executable))
+    except Exception as err:  # noqa: BLE001 - the send goes on without tomorrow's list
+        ENGINE_TRIED.write_text(json.dumps({"version": version, "at": int(time.time())}))
+        log(f"next day's list: not made (couldn't add Anki's engine {version}; details in setup.log)")
+        return False
+    finally:
+        progress.phase = phase
+    ENGINE_TRIED.unlink(missing_ok=True)
+    importlib.invalidate_caches()
+    log(f"Anki's engine {version} added to Audio Review's Python")
+    return True
+
+
+def next_day(pack: dict, progress: Progress | None = None) -> dict | None:
     """The next Anki day's list, made now from Anki's own scheduler on a copy of the collection
     (morning.py), for the phone to switch to when Anki's day changes. Only that day's cards."""
     from . import morning
 
+    version = morning.engine_needed()
+    if version and not add_anki_engine(version, progress):
+        return None
     started = time.time()
     try:
         nxt = morning.build_next_day_pack()
@@ -461,7 +501,7 @@ def send(pack_path: Path, progress: Progress) -> None:
         loaded_at = pack_path.stat().st_mtime
         # The next day's list, so the phone has it in the morning without this computer on.
         progress.phase = "Making tomorrow's list from Anki's scheduler…"
-        nxt = next_day(pack)
+        nxt = next_day(pack, progress)
         progress.phase = ""
         sent = read_file_json(LIST_SENT)
         if (sent.get("pack") == pack_fingerprint(pack, nxt) and sent.get("complete")
@@ -524,7 +564,7 @@ def send(pack_path: Path, progress: Progress) -> None:
             if not first:
                 loaded_at = pack_path.stat().st_mtime
                 pack = json.loads(pack_path.read_text(encoding="utf-8"))
-                nxt = next_day(pack)
+                nxt = next_day(pack, progress)
             first = False
             # The next day's cards that this list doesn't have (or has with other audio) get audio too.
             here = {c["cid"]: (c["q_audio"], c["a_audio"]) for c in pack["cards"]}
@@ -988,7 +1028,7 @@ def main() -> None:
         pass
     elif args.cmd == "next-day":
         pack = json.loads(PACK.read_text(encoding="utf-8"))
-        nxt = next_day(pack)
+        nxt = next_day(pack, Progress("next day"))  # a manual check: may add Anki's engine
         if nxt:
             print(json.dumps({"anki_today": nxt["anki_today"], "cards": len(nxt["cards"]),
                               "kinds": {k: sum(c["kind"] == k for c in nxt["cards"]) for k in ("review", "learn", "new")}}))

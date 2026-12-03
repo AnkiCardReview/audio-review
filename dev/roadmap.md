@@ -55,4 +55,5 @@
   - Nothing hidden: no audio without a window, Stop in Anki's box.
   - A clearer settings window (Save fixed).
   - Pocket lock, study-time estimate and self-update on the phone (v21–v26).
+  - The next day's list never worked on computers set up with voice setup, because Anki's engine was missing from the helper's Python. The helper now adds the version matching the user's Anki when Anki closes. Tested on a copy of a collection: 676 cards for the next day.
   - v27: words were cut at both ends of clips made by the ONNX voice. They had only appeared on the phone since the desktop started sending its audio. The phone now measures each clip's quiet instead of skipping a fixed 0.3 s and 0.4 s.

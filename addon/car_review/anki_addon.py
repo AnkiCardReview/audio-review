@@ -102,12 +102,12 @@ def start_send(pack: dict, voice: bool, window: bool = False) -> None:
     PACK.parent.mkdir(parents=True, exist_ok=True)
     PACK.write_text(json.dumps(pack), encoding="utf-8")
     quiet = not window and not (voice and missing_audio(pack))
+    remember_settings()  # before the helper starts: it reads them for the next day's list
     start_helper("send", "--pack", str(PACK), *(["--no-window"] if quiet else []))
     try:
         _last_sent_mod = mw.col.mod if mw.col else None
     except Exception:
         _last_sent_mod = None
-    remember_settings()
 
 
 def remember_settings() -> None:
@@ -125,6 +125,8 @@ def remember_settings() -> None:
             rollover=int(mw.col.get_config("rollover", 4)),
             voice_threads=int(setting("voice_threads") or 3),
             voice_gpu=bool(setting("voice_gpu")),
+            # The helper's copy of Anki's engine must be this version (helper.next_day adds it).
+            anki_version=voice_setup.running_anki_version(),
         )
         marker = HOME / "morning-task.json"
         if marker.exists():

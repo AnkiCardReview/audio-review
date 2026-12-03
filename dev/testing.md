@@ -43,3 +43,11 @@ Then point the helper at it with `CAR_REVIEW_RELAY=http://127.0.0.1:8787/v1` and
 - Commands: `send`, `prepare`, `status`, `stop`, `link`, `join-offer`, `join`, `join-cancel`, `fetch-grades`, `claim-grades`, `delete-grades`, `voice-check [--gpu]`, `next-day`.
 - JSON answers go to stdout and log lines to stderr (from Anki, both go to `helper.log`).
 - Collection checks (the next-day list, applying answers): copy `collection.anki2` and `-wal` to a temp folder first. The real file is locked while Anki is open.
+- The next day's list with its engine:
+  1. Make a throwaway Python with `~/CarReview/tools/uv.exe venv --python <CarReview/python/…/python.exe>` and add `requests` and `cryptography`.
+  2. Make a temp `CAR_REVIEW_HOME` with a copy of `uv.exe` in `tools/`, and a `morning.json` whose `collection` points to the collection copy and whose `anki_version` is set.
+  3. Call `helper.next_day(pack, progress)`:
+     - with `progress.windowless = True`, it should say the engine is added when Anki closes;
+     - with a window, it adds the engine, then makes the list;
+     - with an older `anki` installed first, it should replace it.
+  4. Print counts only, and delete the copy afterwards.

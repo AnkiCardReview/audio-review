@@ -6,11 +6,13 @@ folder; nothing is installed system-wide and no administrator rights are needed:
 
     CarReview/tools/uv     uv, a small installer for Python packages (from Astral, open source)
     CarReview/python/      a private copy of Python 3.12, downloaded by uv
-    CarReview/venv/        the voice engine (ONNX Runtime, kokoro-onnx, misaki) and helpers
+    CarReview/venv/        the voice engine (ONNX Runtime, kokoro-onnx, misaki) and helpers, plus
+                           Anki's engine (the same version as your Anki) for the next day's list
     CarReview/voice/       the Kokoro-82M model and the Heart voice
 
 Every download is checked against a fixed SHA-256 fingerprint (packages through
-voice-requirements.txt), so a tampered file is refused. Running it again repairs or finishes
+voice-requirements.txt), so a tampered file is refused. The one exception is Anki's engine, which
+must match whichever Anki you run: uv checks it against PyPI's own fingerprints. Running it again repairs or finishes
 an interrupted setup; finished parts are skipped.
 """
 
@@ -303,6 +305,30 @@ def remove_gpu(report: Report, cancelled: Callable[[], bool] = lambda: False) ->
     report("Standard engine back ✓", 1.0)
 
 
+def running_anki_version() -> str | None:
+    """The version of the Anki this add-on runs in (None outside Anki), e.g. "26.09.4"."""
+    try:
+        from anki.buildinfo import version
+    except ImportError:
+        return None
+    return version
+
+
+def install_anki_engine(version: str, report: Report, cancelled: Callable[[], bool] = lambda: False,
+                        python: Path | None = None) -> None:
+    """Anki's engine (the `anki` package, the same version as your Anki) in the helper's Python,
+    for the next day's list (morning.py). About 1 second and 30 MB on disk. It must match the Anki
+    you run, so it can't be pinned in a requirements file: uv takes that exact version from PyPI
+    and checks it against PyPI's own fingerprints."""
+    py = python or helper_python()
+    if not py.exists():
+        raise SetupError("Set up the voice first.")
+    uv = install_uv(report, cancelled)
+    _log(f"---- Anki's engine {version}")
+    _run([uv, "pip", "install", "--python", py, "--only-binary", ":all:", f"anki=={version}"],
+         "Getting Anki's engine for tomorrow's list (once per Anki version)…", report, cancelled)
+
+
 def installed_engine(python: Path | None = None) -> str | None:
     """Which voice engine the helper's Python has ("onnx" or "torch"), or None if not set up.
     Takes a second or two (it starts that Python), so call it off the main thread."""
@@ -332,6 +358,9 @@ def install(report: Report, cancelled: Callable[[], bool] = lambda: False) -> No
              "Downloading Python (about 25 MB)…", report, cancelled)
     _run([uv, "pip", "install", "--python", helper_python(), "--require-hashes", "--no-deps", "--only-binary", ":all:",
           "-r", REQUIREMENTS], "Installing the voice engine (about 1–3 minutes)…", report, cancelled)
+    version = running_anki_version()
+    if version:  # for the next day's list; the helper also adds it later if Anki is updated
+        install_anki_engine(version, report, cancelled)
     for i, (name, (sha, size)) in enumerate(MODEL_FILES.items(), 1):
         _download_to_file(MODEL_URL + name, VOICE_DIR / name, sha, size,
                           f"Downloading the Heart voice, part {i} of {len(MODEL_FILES)}", report, cancelled)
