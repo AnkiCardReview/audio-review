@@ -502,6 +502,15 @@ def apply_now(plan: Plan, names: list[str], allow_late: bool, then=None) -> None
     report_box: dict = {}
 
     def op(col):
+        # With several computers on one phone: make sure no other computer is applying these
+        # same answers right now (helper.claim_grades). A failed check doesn't stop a lone computer.
+        try:
+            claim = json.loads(run_helper("claim-grades", *names).stdout.strip() or "{}") if names else {}
+        except Exception as err:  # noqa: BLE001 - offline etc.: Anki's own record still prevents repeats after a sync
+            print(f"Audio Review: couldn't check other computers: {err}")
+            claim = {}
+        if claim.get("ok") is False:
+            raise OtherComputerApplying(claim.get("by") or "your other computer")
         mw.create_backup_now()  # waits until the backup is written
         report = apply_plan(col, plan, allow_late=allow_late)
         report_box["report"] = report
@@ -525,7 +534,22 @@ def apply_now(plan: Plan, names: list[str], allow_late: bool, then=None) -> None
         if then:
             then()
 
-    CollectionOp(parent=mw, op=op).success(done).run_in_background()
+    def failed(err: Exception) -> None:
+        if isinstance(err, OtherComputerApplying):
+            tooltip(f"Audio Review: {err.by} is applying these phone answers right now. Sync Anki in a minute "
+                    "and they'll be here, already applied.", period=10000)
+        else:
+            showWarning(f"Audio Review couldn't apply the phone answers: {err}")
+        if then:
+            then()
+
+    CollectionOp(parent=mw, op=op).success(done).failure(failed).run_in_background()
+
+
+class OtherComputerApplying(Exception):
+    def __init__(self, by: str) -> None:
+        super().__init__(f"{by} is applying these answers")
+        self.by = by
 
 
 # ---------- Pair phone ----------

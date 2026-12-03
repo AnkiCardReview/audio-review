@@ -84,3 +84,37 @@ class Pairing:
         """Relay file name for a clip, keyed so it reveals nothing about the card."""
         mac = hmac.new(_derive(self.secret, b"names"), fingerprint.encode(), hashlib.sha256)
         return "audio/" + mac.hexdigest()[:32]
+
+
+# ---------- Joining another computer to the same phone ----------
+# A computer that's already paired shows a short one-time code; the other computer types it in.
+# Both turn the code into a throwaway Pairing (slowly, so guessing codes is impractical), and the
+# paired computer leaves its real pairing code in that throwaway box, encrypted with it. The new
+# computer reads it and deletes the box. The relay sees only another scrambled file.
+
+JOIN_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I/L: easy to read out and type
+JOIN_LENGTH = 10  # about 50 bits
+JOIN_SALT = b"audio-review-join-v1"
+JOIN_ROUNDS = 300_000
+
+
+def new_join_code() -> str:
+    """'ABCDE-FGHJK'."""
+    import secrets
+
+    raw = "".join(secrets.choice(JOIN_ALPHABET) for _ in range(JOIN_LENGTH))
+    return f"{raw[:5]}-{raw[5:]}"
+
+
+def clean_join_code(text: str) -> str | None:
+    """The code as typed (any case, spaces or dashes), or None if it can't be one."""
+    raw = "".join(ch for ch in text.upper() if ch.isalnum())
+    return raw if len(raw) == JOIN_LENGTH and all(ch in JOIN_ALPHABET for ch in raw) else None
+
+
+def join_pairing(code: str) -> Pairing:
+    """The throwaway Pairing for a join code."""
+    raw = clean_join_code(code)
+    if raw is None:
+        raise ValueError("That isn't a join code (10 letters and digits, like ABCDE-FGHJK).")
+    return Pairing(hashlib.pbkdf2_hmac("sha256", raw.encode(), JOIN_SALT, JOIN_ROUNDS, 32))

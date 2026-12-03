@@ -36,6 +36,7 @@ Free and open source. No account, no app store, no subscription. Works with Anki
 - **Reviews and learning cards.** New cards aren't played: start them in Anki, and they join your audio reviews from then on.
 - **English voice** (Kokoro "Heart"). The audio is made on your own computer while it's plugged in. The first time, a typical laptop takes a few seconds per card (much less with an NVIDIA graphics card); after that, each card is ready for good, so only new cards need audio.
 - **Runs a little in the background**, all shown in Settings: audio is made after Anki closes (with a progress window), and each list also carries the next day's cards, worked out by Anki's scheduler on a temporary copy of your collection, so your computer can be off in the morning. [Details](help/how-it-works.md#a-normal-day).
+- **More than one computer** can send to the same phone: pair one, then join the others with a short code (Settings ▸ Phone). The newest list wins, and audio is only made once.
 - **Anki desktop** is needed. It is tested with Anki 26.09; versions from 24.11 on should work. AnkiMobile and AnkiDroid keep working as usual alongside it.
 
 ## License

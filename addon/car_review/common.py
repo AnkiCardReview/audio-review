@@ -48,6 +48,30 @@ def pairing_link(pairing: Pairing) -> str:
     return f"{APP_URL}#pair={pairing.code}"
 
 
+# Which computer this is, for lists and answers when several computers share one phone.
+COMPUTER = HOME / "computer.json"
+
+
+def this_computer() -> dict:
+    """{"id": a random id made once, "name": the computer's name}."""
+    import platform
+    import secrets
+
+    try:
+        me = json.loads(COMPUTER.read_text())
+        if me.get("id"):
+            return {"id": me["id"], "name": platform.node() or me.get("name") or "this computer"}
+    except (OSError, ValueError):
+        pass
+    me = {"id": secrets.token_hex(6), "name": platform.node() or "this computer"}
+    try:
+        HOME.mkdir(parents=True, exist_ok=True)
+        COMPUTER.write_text(json.dumps(me))
+    except OSError:
+        pass
+    return me
+
+
 # What the last send assumed: its fingerprints, and the phone's last list of clips (helper.py).
 LIST_SENT = HOME / "list-sent.json"
 HAVE_CACHE = HOME / "have.json"

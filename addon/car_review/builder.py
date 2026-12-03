@@ -94,6 +94,8 @@ def build_pack(col: Collection, deck_names: list[str], days_ahead: int = 1, now:
     return {
         "version": PACK_VERSION,
         "made_at": int(now),
+        # When the collection last changed: with several computers, the most up-to-date list wins.
+        "col_mod": int(col.mod),
         "anki_today": today,
         "next_day_at": sched.day_cutoff,  # when Anki's day after `anki_today` begins
         "learn_ahead_secs": prefs.learn_ahead_secs,

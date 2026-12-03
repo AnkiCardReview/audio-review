@@ -71,6 +71,9 @@ def _sent_line() -> str:
     if state == "error":
         return (f"<b class=crb-warn>⚠ The last send stopped</b> ({_when(s.get('updated', 0))}): "
                 f"{html.escape(str(s.get('error', ''))[:160])}")
+    if s.get("newer_elsewhere"):
+        return (f"<b>{html.escape(str(s['newer_elsewhere']))} sent a newer list</b> ({_when(s.get('updated', 0))}), "
+                "so this computer didn't replace it. Sync Anki here to catch up.")
     if state == "preparing audio ahead":
         return (f"<b>Making audio</b>: {made:,} of {total:,} clips"
                 + (" (running now)" if _helper_running() else f" ({_when(s.get('updated', 0))})"))

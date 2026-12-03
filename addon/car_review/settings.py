@@ -536,6 +536,19 @@ class SettingsDialog(QDialog):
             "the phone, so nobody else (not even the mailbox they pass through) can read them.<br><br>"
             "<b>Keep this code private</b>: it's the key to your audio list."), 1)
         layout.addLayout(row, 1)
+        others = QHBoxLayout()
+        add = QPushButton("Add another computer…")
+        add.setToolTip("Let another computer of yours send cards to this same phone")
+        add.clicked.connect(self.add_computer_clicked)
+        join = QPushButton("Join from another computer…")
+        join.setToolTip("Send to the phone that your other computer is already paired with")
+        join.clicked.connect(self.join_clicked)
+        others.addWidget(add)
+        others.addWidget(join)
+        layout.addWidget(text("<b>More than one computer?</b> Every computer you use Anki on can send cards to the "
+                              "same phone. Pair the phone with one of them, then use <b>Add another computer</b> "
+                              "there and <b>Join from another computer</b> on the other."))
+        layout.addLayout(others)
         repair = QPushButton("Phone lost or replaced? Make a new code (the old phone stops working)")
         repair.clicked.connect(self.repair_clicked)
         layout.addWidget(repair)
@@ -544,9 +557,80 @@ class SettingsDialog(QDialog):
         forget_what_phone_has()  # a phone may be (re)pairing, with no audio yet: the next send checks
         self.qr.setPixmap(qr_pixmap(pairing_link(load_pairing())))
 
+    def run_helper_here(self, *args: str) -> tuple[bool, str]:
+        """Run a short helper command with a wait cursor: (worked, its output or error)."""
+        from aqt.qt import QApplication, QCursor
+
+        from . import anki_addon
+
+        if not voice_setup.helper_python().exists():
+            return False, "Set up the voice on this computer first (the Voice step): it also does the encryption."
+        QApplication.setOverrideCursor(QCursor(Qt.CursorShape.WaitCursor))
+        try:
+            result = anki_addon.run_helper(*args)
+        except Exception as err:  # noqa: BLE001 - shown to the user
+            return False, str(err)
+        finally:
+            QApplication.restoreOverrideCursor()
+        if result.returncode != 0:
+            lines = [line for line in result.stderr.strip().splitlines() if line.strip()]
+            return False, lines[-1] if lines else "It didn't work (no details)."
+        return True, result.stdout.strip()
+
+    def add_computer_clicked(self) -> None:
+        import json
+
+        from aqt.qt import QMessageBox
+
+        ok, out = self.run_helper_here("join-offer")
+        if not ok:
+            showWarning(f"Couldn't make a code: {out}", parent=self)
+            return
+        code = json.loads(out)["code"]
+        box = QMessageBox(self)
+        box.setWindowTitle("Audio Review: add another computer")
+        box.setText(f"<p>On your other computer, in Anki: <b>Tools ▸ Audio Review ▸ Settings ▸ Phone ▸ Join from "
+                    f"another computer</b>, and type this code:</p>"
+                    f"<p style='font-size:28px; font-weight:700; letter-spacing:3px'>{code}</p>"
+                    "<p>It works once, for the next 30 minutes. Keep this window open until the other computer "
+                    "says it has joined. Both computers then send to the same phone; the phone doesn't change.</p>")
+        box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        box.addButton("Done", QMessageBox.ButtonRole.AcceptRole)
+        box.exec()
+        from . import anki_addon
+
+        anki_addon.start_helper("join-cancel", code)  # used or not, the code stops working now
+
+    def join_clicked(self) -> None:
+        from aqt.qt import QInputDialog
+
+        code, ok = QInputDialog.getText(self, "Audio Review: join from another computer",
+                                        "On the computer that's paired with your phone, open Tools ▸ Audio Review ▸ "
+                                        "Settings ▸ Phone ▸ Add another computer.\nType the code it shows:")
+        if not ok or not code.strip():
+            return
+        from .pairing import clean_join_code
+
+        if clean_join_code(code) is None:
+            showWarning("That isn't a join code. It's 10 letters and digits, like ABCDE-FGHJK.", parent=self)
+            return
+        if PAIRING.exists() and not askUser(
+                "This computer has its own pairing now. Joining replaces it, so a phone paired only with this "
+                "computer would stop getting cards from it. Join anyway?", parent=self):
+            return
+        ok, out = self.run_helper_here("join", code)
+        if not ok:
+            showWarning(out, parent=self)
+            return
+        import json
+
+        other = json.loads(out).get("from") or "your other computer"
+        self.show_qr()
+        tooltip(f"Joined ✓ This computer now sends to the same phone as {other}.", parent=self, period=8000)
+
     def repair_clicked(self) -> None:
         if not askUser("Make a new pairing code? The phone that's paired now stops working until it scans "
-                       "the new code.", parent=self):
+                       "the new code, and any other computers that joined it need to join again.", parent=self):
             return
         repair_pairing()
         self.show_qr()

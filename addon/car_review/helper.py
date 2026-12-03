@@ -31,8 +31,8 @@ from pathlib import Path
 import requests
 
 from .common import (CACHE, HAVE_CACHE, HOME, INBOX, LIST_SENT, PACK, PAIRING, PHONE, RELAY, STATUS, VOICE_SPEED, note_phone, pid_alive,
-                     forget_what_phone_has, load_pairing, pairing_link)
-from .pairing import Pairing
+                     forget_what_phone_has, load_pairing, pairing_link, this_computer)
+from .pairing import Pairing, join_pairing, new_join_code
 from .power import on_charger
 from .ui import Progress, Stopped, run_with_window
 from .voice import Voice, available_engine
@@ -151,6 +151,7 @@ class Relay:
         self.box = f"{RELAY}/{pairing.box_id}"
         self.session = requests.Session()
         self.session.headers["X-Write-Key"] = pairing.write_key
+        self.last_updated = None
 
     def _retry(self, fn):
         for attempt in range(6):
@@ -179,6 +180,10 @@ class Relay:
             raise MailboxFull(name)
         if not r.ok:
             raise RuntimeError(f"upload of {name} failed: {r.status_code} {r.text[:200]}")
+        try:
+            self.last_updated = r.json().get("updated")  # the relay's time for this upload
+        except ValueError:
+            self.last_updated = None
         return len(blob)
 
     def get(self, name: str) -> bytes | None:
@@ -339,17 +344,17 @@ def list_fingerprint(phone: dict) -> str:
     """The phone list without when it was made, and with cards in a fixed order: Anki's order
     drifts a little during the day, which isn't worth an upload."""
     by_cid = lambda cards: sorted(cards, key=lambda c: c["cid"])  # noqa: E731
-    same = dict(phone, made_at=None, cards=by_cid(phone["cards"]))
+    same = dict(phone, made_at=None, col_mod=None, cards=by_cid(phone["cards"]))
     if phone.get("next"):
-        same["next"] = dict(phone["next"], made_at=None, cards=by_cid(phone["next"]["cards"]))
+        same["next"] = dict(phone["next"], made_at=None, col_mod=None, cards=by_cid(phone["next"]["cards"]))
     return fingerprint(same)
 
 
 def pack_fingerprint(pack: dict, nxt: dict | None) -> str:
     """The same for what Anki handed over (before any audio or mailbox work)."""
     by_cid = lambda cards: sorted(cards, key=lambda c: c["cid"])  # noqa: E731
-    return fingerprint({"pack": dict(pack, made_at=None, voice_missing=None, cards=by_cid(pack["cards"])),
-                        "next": dict(nxt, made_at=None, cards=by_cid(nxt["cards"])) if nxt else None})
+    return fingerprint({"pack": dict(pack, made_at=None, col_mod=None, voice_missing=None, cards=by_cid(pack["cards"])),
+                        "next": dict(nxt, made_at=None, col_mod=None, cards=by_cid(nxt["cards"])) if nxt else None})
 
 
 def read_file_json(path: Path) -> dict:
@@ -389,7 +394,8 @@ def take_lock(lock: Path = LOCK) -> bool:
 
 
 def log(text: str) -> None:
-    print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {text}", flush=True)
+    # stderr: some commands answer Anki with JSON on stdout. Started from Anki, both go to helper.log.
+    print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {text}", file=sys.stderr, flush=True)
 
 
 def next_day(pack: dict) -> dict | None:
@@ -456,6 +462,18 @@ def send(pack_path: Path, progress: Progress) -> None:
         progress.phase = "Checking what your phone already has…"
         outbox = Outbox(relay, progress)
         progress.phase = ""
+        me = this_computer()
+        other = newer_list_elsewhere(relay, outbox.listing, pack, me)
+        if other and other["newer"]:
+            log(f"{other['name']} already sent a list from a newer collection: nothing sent (sync Anki here first)")
+            write_status(**dict(read_file_json(STATUS), state="done", unchanged=False, newer_elsewhere=other["name"]))
+            progress.auto_close = True
+            progress.finish(f"Your other computer ({other['name']}) already sent a newer list, so this one wasn't sent. "
+                            "Sync Anki here to catch up. Done ✓")
+            return
+        # Another computer's (older or equal) list is in the mailbox: this one replaces it even if
+        # this computer's own last list hasn't changed.
+        replace_other = other is not None
         progress.event(f"Your phone has {len(outbox.have):,} clips"
                        + (f"; {len(outbox.bundles):,} audio files are waiting for it in the mailbox." if outbox.bundles
                           else "."), to_log=False)
@@ -472,14 +490,19 @@ def send(pack_path: Path, progress: Progress) -> None:
             ready = [c for c in ready if not c.get("next_only")]
             phone = phone_list(pack, ready, pairing, bundles={b: outbox.sizes.get(b, 0) for b in outbox.bundles},
                                nxt=nxt, ready_next=ready_next, **counts)
+            phone["computer"] = me["name"]  # the phone shows where its list came from
             progress.stats["ready"] = len(ready)
             fp = list_fingerprint(phone)
             sent = read_file_json(LIST_SENT)
-            if fp == sent.get("list") and time.time() - sent.get("list_at", 0) < RESEND_AFTER:
+            if fp == sent.get("list") and time.time() - sent.get("list_at", 0) < RESEND_AFTER and not replace_other:
                 progress.event(f"Phone list unchanged ({len(ready):,} cards ready): not sent again.", "ok", to_log=False)
                 return
             relay.put("list", gzip.compress(json.dumps(phone, separators=(",", ":")).encode(), mtime=0))
-            LIST_SENT.write_text(json.dumps(dict(sent, list=fp, list_at=int(time.time()), complete=False)))
+            note = {"computer": me["id"], "name": me["name"], "col_mod": pack.get("col_mod", 0), "made_at": pack["made_at"]}
+            relay.put("list-info", json.dumps(note).encode())
+            # Remember this note as seen, so the next send doesn't download it to find it's our own.
+            LIST_SENT.write_text(json.dumps(dict(sent, list=fp, list_at=int(time.time()), complete=False,
+                                                 info_seen=relay.last_updated, info_note=note)))
             progress.event(f"Phone list updated: {len(ready):,} of {len(pack['cards']):,} cards ready.",
                            "ok", to_log=False)
 
@@ -502,6 +525,8 @@ def send(pack_path: Path, progress: Progress) -> None:
             # The few spoken cues first: made when voicing, sent whenever they're ready.
             for cue in announce_clips(pack):
                 path = CACHE / f"{cue['audio']}.mp3"
+                if outbox.reachable(relay_name(cue["audio"])):
+                    continue  # already on the phone
                 if not path.exists() and voicing and on_charger() and not progress.stopped:
                     try:
                         path.write_bytes(make_clip(voice, cue["text"], progress))
@@ -523,8 +548,10 @@ def send(pack_path: Path, progress: Progress) -> None:
 
             # Cards the phone can already play go in every list sent from here on, so a partial
             # list or a Stop never leaves the phone with fewer cards than it had.
-            ready_idx = {i for i, c in enumerate(cards) if cached(c) and reachable(c)}
-            to_voice = {i for i, c in enumerate(cards) if not cached(c)} if voicing else set()
+            # A card the phone already holds the audio for is ready even if this computer never made
+            # that audio (another computer sharing the phone did): it's never voiced again.
+            ready_idx = {i for i, c in enumerate(cards) if reachable(c)}
+            to_voice = {i for i, c in enumerate(cards) if i not in ready_idx and not cached(c)} if voicing else set()
             to_upload = {i for i, c in enumerate(cards) if i not in ready_idx and cached(c)}
             # Voice the nearest due days first; the phone list keeps Anki's play order.
             order = sorted(to_voice | to_upload, key=lambda i: (cards[i]["due_day"], i))
@@ -555,6 +582,8 @@ def send(pack_path: Path, progress: Progress) -> None:
                 try:
                     for fp, text in clips(cards[i]):
                         path = CACHE / f"{fp}.mp3"
+                        if outbox.reachable(relay_name(fp)):
+                            continue  # the phone has it already (made here or on another computer)
                         if not path.exists():
                             wait_for_charger(progress, ready=len(ready_idx), total=len(cards), made=made)
                             if progress.stopped:
@@ -667,6 +696,102 @@ def prepare(pack_path: Path, progress: Progress) -> None:
         keep_awake(False)
 
 
+# ---------- Several computers, one phone ----------
+
+def newer_list_elsewhere(relay: Relay, listing: dict, pack: dict, me: dict) -> dict | None:
+    """With several computers sharing a phone, each list also leaves a small "list-info" note:
+    which computer sent it and when its collection last changed. Returns the note when the list
+    in the mailbox came from another computer, with "newer": True if that computer's collection
+    had changed more recently than this one (then this computer doesn't replace it). None when the
+    list there is this computer's own, or there's none. A single computer makes no extra requests:
+    the note is read only when someone else wrote it."""
+    info = listing.get("list-info")
+    if not info:
+        return None
+    sent = read_file_json(LIST_SENT)
+    updated = info.get("updated", 0)
+    if sent.get("info_seen") == updated:
+        note = sent.get("info_note") or {}
+    else:
+        try:
+            note = json.loads(relay.get("list-info") or b"{}")
+        except ValueError:
+            note = {}
+        LIST_SENT.write_text(json.dumps(dict(sent, info_seen=updated, info_note=note)))
+    if not note or note.get("computer") == me["id"]:
+        return None
+    return dict(note, name=note.get("name") or "another computer",
+                newer=note.get("col_mod", 0) > pack.get("col_mod", 0))
+
+
+CLAIM_SECS = 600  # a claim to be applying answers counts this long
+
+
+def claim_grades(names: list[str]) -> dict:
+    """Before applying phone answers: leave a note that this computer is applying these grade
+    files, then look for another computer's note about the same files. If both wrote one at the
+    same moment, the earlier note (then the smaller id) wins. {"ok": True} or {"ok": False, "by": name}.
+    Once applied and synced, Anki's own record of applied answers keeps any computer from
+    applying them again; this covers two computers with Anki open at the same time."""
+    relay = Relay(load_pairing(create=False))
+    me = this_computer()
+    mine = {"computer": me["id"], "name": me["name"], "names": sorted(names), "at": time.time()}
+    relay.put(f"claims/{me['id']}", json.dumps(mine).encode())
+    for name in relay.files("claims/"):
+        if name == f"claims/{me['id']}":
+            continue
+        try:
+            other = json.loads(relay.get(name) or b"{}")
+        except ValueError:
+            continue
+        if (other.get("names") and set(other["names"]) & set(names) and time.time() - other.get("at", 0) < CLAIM_SECS
+                and (other["at"], other.get("computer", "")) < (mine["at"], me["id"])):
+            relay.session.delete(f"{relay.box}/claims/{me['id']}", timeout=60)
+            return {"ok": False, "by": other.get("name") or "your other computer"}
+    return {"ok": True}
+
+
+JOIN_MINUTES = 30  # a join code works this long
+
+
+def join_offer() -> str:
+    """Leave this computer's pairing for another computer, under a new one-time code."""
+    pairing = load_pairing(create=False)
+    code = new_join_code()
+    offer = {"code": pairing.code, "from": this_computer()["name"], "at": int(time.time())}
+    Relay(join_pairing(code)).put("join", json.dumps(offer).encode())
+    log(f"join code offered to another computer (works {JOIN_MINUTES} min)")
+    return code
+
+
+def join_cancel(code: str) -> None:
+    """Delete a join code's box (after it was used, or when the window offering it closes)."""
+    relay = Relay(join_pairing(code))
+    try:
+        relay.session.delete(relay.box, timeout=30)
+    except requests.RequestException:
+        pass  # the relay deletes it within 3 days anyway
+
+
+def join(code: str) -> dict:
+    """Take the pairing another computer offered: from now on this computer sends to the same phone."""
+    relay = Relay(join_pairing(code))
+    data = relay.get("join")
+    if data is None:
+        raise SystemExit("That code wasn't found. It works once, for 30 minutes: make a new one on the other computer.")
+    offer = json.loads(data)
+    if time.time() - offer.get("at", 0) > JOIN_MINUTES * 60:
+        join_cancel(code)
+        raise SystemExit("That code has expired. Make a new one on the other computer.")
+    Pairing.from_code(offer["code"])  # check it's a real pairing before saving it
+    HOME.mkdir(parents=True, exist_ok=True)
+    PAIRING.write_text(json.dumps({"code": offer["code"], "created": int(time.time()), "joined_from": offer.get("from")}))
+    forget_what_phone_has()  # this computer knows nothing yet about what the phone holds
+    join_cancel(code)
+    log(f"joined the phone paired with {offer.get('from') or 'another computer'}")
+    return {"from": offer.get("from") or "your other computer"}
+
+
 def keep_timing(name: str, data: bytes) -> None:
     """Keep the phone's clip timings (times only, no card text) for tools/timing_report.py.
     The inbox is cleared on every fetch, so they're copied out; the last 14 days are kept."""
@@ -705,12 +830,19 @@ def main() -> None:
     vc = sub.add_parser("voice-check", help="make one short clip to check the voice works")
     vc.add_argument("--gpu", action="store_true", help="try the graphics card, and time a few clips")
     sub.add_parser("fetch-grades", help="download and decrypt the phone's grades into the inbox folder")
+    sub.add_parser("join-offer", help="print a one-time code that lets another computer join this phone")
+    jc = sub.add_parser("join-cancel", help="withdraw a join code")
+    jc.add_argument("code")
+    jn = sub.add_parser("join", help="join the phone another computer is paired with, using its code")
+    jn.add_argument("code")
     # Retired: the 4:30 am task (its runs now just remove it) and the overnight wait.
     sub.add_parser("morning", help="(retired) removes the old 4:30 am task")
     o = sub.add_parser("overnight", help="(retired) does nothing")
     o.add_argument("--pack", type=Path, default=PACK)
     sub.add_parser("unschedule", help="remove the old 4:30 am task")
     sub.add_parser("next-day", help="print a summary of the next day's list (for checking)")
+    cg = sub.add_parser("claim-grades", help="say this computer is applying these grade files (several computers)")
+    cg.add_argument("names", nargs="+")
     d = sub.add_parser("delete-grades", help="delete grade files from the relay once they're applied")
     d.add_argument("names", nargs="+")
     args = ap.parse_args()
@@ -755,6 +887,12 @@ def main() -> None:
             PAIRING.unlink()
         load_pairing()
         print("new pairing made; scan the new QR code on your phone")
+    elif args.cmd == "join-offer":
+        print(json.dumps({"code": join_offer()}))
+    elif args.cmd == "join-cancel":
+        join_cancel(args.code)
+    elif args.cmd == "join":
+        print(json.dumps(join(args.code)))
     elif args.cmd == "fetch-grades":
         relay = Relay(load_pairing(create=False))
         INBOX.mkdir(parents=True, exist_ok=True)
@@ -769,9 +907,11 @@ def main() -> None:
                 (INBOX / (name.replace("/", "_") + ".json")).write_bytes(data)
                 keep_timing(name, data)
         print(json.dumps(names))
+    elif args.cmd == "claim-grades":
+        print(json.dumps(claim_grades(args.names)))
     elif args.cmd == "delete-grades":
         relay = Relay(load_pairing(create=False))
-        for name in args.names:
+        for name in [*args.names, f"claims/{this_computer()['id']}"]:
             relay.session.delete(f"{relay.box}/{name}", timeout=60)
         seen = read_file_json(PHONE)
         if seen:

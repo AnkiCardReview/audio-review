@@ -104,9 +104,22 @@ Tap **Stop** on the phone (it sends your answers). Then open or sync Anki on the
 
 Your routine doesn't change: **close or sync Anki when you're done on the computer, open it again later.** Audio Review sends fresh cards each time Anki syncs or closes, makes audio for new cards while the computer is plugged in, and offers to apply your phone answers when Anki opens.
 
+## More than one computer
+Use Anki on a laptop and a desktop? Both can send cards to the same phone. Pair the phone with one computer as above, then:
+1. On that computer: **Tools ▸ Audio Review ▸ Settings ▸ Phone ▸ Add another computer**. It shows a code like `K7QMP-2XRAH`, which works once, for 30 minutes.
+2. On the other computer (with Audio Review installed and its voice set up): **Tools ▸ Audio Review ▸ Settings ▸ Phone ▸ Join from another computer**, and type the code.
+
+The phone doesn't change. Whichever computer you use sends your cards; the phone's **From** shows which one sent the list. A few things happen by themselves:
+- **The newest list wins.** A computer whose Anki hasn't synced yet doesn't replace a list made from a newer collection; its Audio Review box says so. Sync Anki there and it catches up.
+- **Audio is made once.** A card whose audio the phone already has is never voiced again, whichever computer made it. Leave the slow computer to send lists and let the fast one make audio for whole decks.
+- **Answers are applied once.** Anki records which phone answers it applied, and that record syncs. If two computers with Anki open try to apply the same answers at the same moment, the second one waits for the sync instead.
+
+Sync Anki when you switch computers, as you would anyway.
+
 ## Changing things later
 - **Decks, options, voice, phone:** Tools ▸ Audio Review ▸ Settings
-- **New or lost phone:** Tools ▸ Audio Review ▸ Pair phone ▸ *Make a new code*
+- **Another computer:** Tools ▸ Audio Review ▸ Settings ▸ Phone ▸ *Add another computer* / *Join from another computer*
+- **New or lost phone:** Tools ▸ Audio Review ▸ Pair phone ▸ *Make a new code* (other computers that joined it then join again)
 - **Something's not right:** see [Troubleshooting](troubleshooting.md)
 
 ## Removing Audio Review
