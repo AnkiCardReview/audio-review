@@ -30,6 +30,8 @@ Read next, as needed:
 - **Ask before installing system software, creating accounts or publishing** (AnkiWeb, public releases). A private draft release on GitHub carries test builds for the maintainer's other computer.
 - After changing the add-on, install it into Anki's add-on folder (`%APPDATA%\Anki2\addons21\car_review`; never overwrite `meta.json`, which holds the user's settings) and say Anki needs a restart for in-Anki code.
 - **Keep these notes current in the same commit** as the change they describe.
+- **Commit as `Audio Review <noreply@audio-review.invalid>`** (set once per clone: `git config user.name "Audio Review"` and `git config user.email noreply@audio-review.invalid`). Add **no `Co-Authored-By` or other attribution lines** to commit messages or PRs. History was rewritten on 2026-12-03 to remove personal details and attribution; never force-push old history back.
+- **Nothing personal in the repo** (it's public): no names, emails, computer names, home paths, deck names, study details, car model, or Claude session details. Use made-up examples (decks "Medicine", "Pharmacology").
 
 ## Product principles (from the maintainer)
 - **Syncs like Anki:** on Anki's sync, open and close, or a button. No timers, no popups, no hourly limits.
