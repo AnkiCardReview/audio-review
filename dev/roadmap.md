@@ -55,3 +55,4 @@
   - Nothing hidden: no audio without a window, Stop in Anki's box.
   - A clearer settings window (Save fixed).
   - Pocket lock, study-time estimate and self-update on the phone (v21–v26).
+  - v27: words were cut at both ends of clips made by the ONNX voice. They had only appeared on the phone since the desktop started sending its audio. The phone now measures each clip's quiet instead of skipping a fixed 0.3 s and 0.4 s.

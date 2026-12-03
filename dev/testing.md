@@ -32,7 +32,9 @@ Then point the helper at it with `CAR_REVIEW_RELAY=http://127.0.0.1:8787/v1` and
 ## Phone app
 - Serve `docs/` locally (`.claude/launch.json`: "audio-review-web", port 8765) and open it at phone size.
 - Point it at a local or dead relay: `localStorage.relayUrl = 'http://127.0.0.1:8787/v1'` (port 9 for "offline"). Pair with `#pair=<code>`, or seed IndexedDB (`car-review` ▸ `kv`: `list`, `pairing`) directly.
-- `window.carReviewTest` exposes `forward`, `back`, `previousCard`, `next`, `advance(ms)`, `start`, `stop`, `locked`, `estimateLeft`, `studyHabits`, `dayStats`, `list`, `state`.
+- `window.carReviewTest` exposes `forward`, `back`, `previousCard`, `next`, `advance(ms)`, `start`, `stop`, `locked`, `estimateLeft`, `studyHabits`, `dayStats`, `measureQuiet(blob)`, `clipMeta`, `list`, `state`.
+- To check where clips start and stop: seed `kv` `list` and `pairing` and the `audio` store with made-up clips (both a trimmed ONNX clip and an untrimmed one), then watch the audio element's `currentTime` at `loadedmetadata` and at its last `timeupdate`. Put the test clips in a temporary folder in `docs/` and delete it afterwards.
+- Edit `docs/` files with the editor tools, not Windows PowerShell 5.1's `Get-Content`/`Set-Content`: those read UTF-8 as Windows-1252 and garble ⏮ ▸ and emoji.
 - Mute first: `HTMLMediaElement.prototype.play` patched to set `muted = true`.
 - After a push, check the live version: `curl -s https://ankicardreview.github.io/audio-review/app.js | grep APP_VERSION` (usually 1–2 minutes).
 

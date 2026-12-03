@@ -11,7 +11,7 @@
   // A local test relay can be set on a localhost page only (tools: wrangler dev).
   const RELAY = (location.hostname === 'localhost' && localStorage.getItem('relayUrl'))
     || 'https://car-review-relay.ankicardreview.workers.dev/v1';
-  const APP_VERSION = 26; // also in index.html (app.js?v=); sent with grades so problems can be traced
+  const APP_VERSION = 27; // also in index.html (app.js?v=); sent with grades so problems can be traced
   // Audio kept on the phone (Storage ▸ Keep up to; 0 = no limit): the oldest-used clips go first.
   const audioCap = () => { const mb = Number(localStorage.getItem('audioLimit') || 1000); return mb > 0 ? mb * 1e6 : Infinity; };
   const BIG_DOWNLOAD = 50e6;   // ask first before downloading more audio than this at once
@@ -157,7 +157,7 @@
   let list = null;           // the list in use: rawList, or its next day's part once that day has begun
   let state = null;          // today's progress on this phone
   let audioReady = new Set();// clip names stored on the phone
-  let clipMeta = {};         // clip name -> [bytes, the last Anki day a list used it]
+  let clipMeta = {};         // clip name -> [bytes, the last Anki day a list used it, quiet before, quiet after]
   let synced = { at: 0, day: -1, stamp: null, cleared: false }; // the last successful sync
   // The log survives closing the app, so after a drive it shows what happened (Settings ▸ Log).
   const logLines = (() => { try { return JSON.parse(localStorage.getItem('log') || '[]'); } catch { return []; } })();
@@ -836,8 +836,7 @@
   let afterClip = null;
   let clipActive = false;  // a card clip is playing (not the silence between clips)
   let trimEnd = null;      // where the clip's trailing silence starts
-  const LEAD = 0.3;        // every clip starts with about 0.35 s of silence...
-  const TAIL = 0.4;        // ...and ends with about 0.45 s: skip both
+  let clipQuiet = null;    // [quiet before, quiet after] the words of the clip loading now, in seconds
   const speed = () => Number($('speed').value);
   const playFailed = (e) => { if (e.name !== 'AbortError') log(`audio: ${e.name} ${e.message}`); };
 
@@ -929,7 +928,66 @@
       } catch (err) { log(`audio not loaded: ${err.message}`); }
     }
     log(`drive: ${loaded} clips loaded into memory`);
+    measureAllQuiet(names); // in the background: the first cards don't wait for it
   }
+
+  // ---------- The quiet before and after a clip's words ----------
+  // Clips differ: the PyTorch voice leaves about 0.3 s of quiet before the words and 0.5 s after,
+  // the ONNX voice (what voice setup installs, and the NVIDIA one) only about 0.05 s. A fixed skip
+  // cut the words off ONNX clips, so each clip is measured once (decoded, never played), the
+  // result kept in clipMeta, and only its own quiet is skipped. A clip not measured skips nothing.
+  const QUIET_KEEP = 0.08; // seconds of quiet left at each end, so no sound is ever cut
+  let decoder = null;
+  async function measureQuiet(blob) {
+    try {
+      decoder = decoder || new OfflineAudioContext(1, 1, 22050);
+      const audio = await decoder.decodeAudioData(await blob.arrayBuffer());
+      const x = audio.getChannelData(0);
+      let peak = 0;
+      for (let i = 0; i < x.length; i++) peak = Math.max(peak, Math.abs(x[i]));
+      const floor = peak * 0.003; // 50 dB under the loudest moment
+      let first = 0;
+      while (first < x.length && Math.abs(x[first]) <= floor) first++;
+      if (!peak || first >= x.length) return null;
+      let last = x.length - 1;
+      while (last > first && Math.abs(x[last]) <= floor) last--;
+      const secs = (n) => Math.round((n / audio.sampleRate) * 1000) / 1000;
+      return [secs(first), secs(x.length - 1 - last)];
+    } catch (err) {
+      log(`audio: couldn't measure a clip (${err.message})`);
+      return null;
+    }
+  }
+  const knownQuiet = (name) => (clipMeta[name]?.length >= 4 ? [clipMeta[name][2], clipMeta[name][3]] : null);
+  async function rememberQuiet(name, blob) {
+    const quiet = await measureQuiet(blob);
+    if (!quiet) return null;
+    const meta = clipMeta[name] || (clipMeta[name] = [blob.size, ankiDay()]);
+    meta[2] = quiet[0];
+    meta[3] = quiet[1];
+    return quiet;
+  }
+  let measuring = false;
+  async function measureAllQuiet(names) {
+    if (measuring) return;
+    measuring = true;
+    let measured = 0;
+    try {
+      for (const name of names) {
+        if (knownQuiet(name)) continue;
+        const blob = memory.get(name) || (await DB.get('audio', name).catch(() => null));
+        if (blob && (await rememberQuiet(name, blob))) measured += 1;
+        if (measured && measured % 200 === 0) await DB.set('kv', 'clipMeta', clipMeta).catch(() => {});
+      }
+      if (measured) {
+        await DB.set('kv', 'clipMeta', clipMeta).catch(() => {});
+        log(`audio: measured the quiet at each end of ${measured} clips`);
+      }
+    } finally {
+      measuring = false;
+    }
+  }
+
   let clipToken = 0;
   async function playClip(name, then = null) {
     const token = ++clipToken;
@@ -940,6 +998,10 @@
     }
     if (token !== clipToken) return; // a button press moved on while the clip was loading
     if (!blob) { log(`audio: clip missing on the phone (${name.slice(0, 8)})`); clipActive = true; clipDone(); return; }
+    // Not measured yet (the background pass hasn't reached it): measure it now, a few milliseconds.
+    const quiet = knownQuiet(name) || (await rememberQuiet(name, blob));
+    if (token !== clipToken) return;
+    clipQuiet = quiet;
     startRec(current && name === current.q_audio ? 'q' : current && name === current.a_audio ? 'a' : 'cue');
     if (clipUrl) URL.revokeObjectURL(clipUrl);
     clipUrl = URL.createObjectURL(blob);
@@ -955,9 +1017,12 @@
     if (next) next(); else playSilence();
   }
   player.addEventListener('loadedmetadata', () => {
-    if (!clipActive || !isFinite(player.duration) || player.duration < LEAD + TAIL + 0.5) return;
-    player.currentTime = LEAD;
-    trimEnd = player.duration - TAIL;
+    if (!clipActive || !clipQuiet || !isFinite(player.duration)) return;
+    const skip = Math.max(0, clipQuiet[0] - QUIET_KEEP);
+    const cut = Math.max(0, clipQuiet[1] - QUIET_KEEP);
+    if (player.duration < skip + cut + 0.5) return;
+    if (skip > 0) player.currentTime = skip;
+    if (cut > 0) trimEnd = player.duration - cut;
   });
   player.addEventListener('timeupdate', () => { if (clipActive && trimEnd && player.currentTime >= trimEnd) clipDone(); });
   player.addEventListener('ended', () => { if (!player.loop) clipDone(); });
@@ -1574,7 +1639,7 @@
   window.carReviewTest = {
     forward, back, previousCard, next: () => goNext(), advance: (ms) => { clockOffset += ms; },
     start: startDrive, stop: stopDrive, get locked() { return locked; }, estimateLeft, studyHabits,
-    timingSummary, dayStats, get stage() { return stage; }, get current() { return current; }, get state() { return state; }, get list() { return list; },
+    timingSummary, dayStats, measureQuiet, get clipMeta() { return clipMeta; }, get stage() { return stage; }, get current() { return current; }, get state() { return state; }, get list() { return list; },
   };
 
   init().catch((err) => { log(`startup error: ${err.message}`); show('home'); });

@@ -43,7 +43,7 @@ Read next, as needed:
 - Plain words in everything a user reads.
 
 ## State (December 2026)
-- Phone app **v26**. The version is in `docs/app.js` (`APP_VERSION`) and `docs/index.html` (`app.js?v=`): bump both together, or phones keep the old copy. The app checks GitHub for a newer version each time it opens.
+- Phone app **v27**. The version is in `docs/app.js` (`APP_VERSION`) and `docs/index.html` (`app.js?v=`): bump both together, or phones keep the old copy. The app checks GitHub for a newer version each time it opens.
 - The maintainer uses **two computers with one phone**: a fast desktop with an NVIDIA card makes the audio, and a slow laptop just sends lists (its "Make audio by itself when I close Anki" is off). Both must run the same add-on version.
 - The add-on isn't on AnkiWeb yet: it's installed from `dist/audio_review.ankiaddon` (`python tools/package_addon.py`), carried by a **private draft release**. Refresh it after add-on changes with `gh release upload untagged-c849317c37a581516ef5 dist/audio_review.ankiaddon --clobber -R AnkiCardReview/audio-review`.
 - Internal names still say car on purpose (package `car_review`, data folder `CarReview`, relay `car-review-relay`, IndexedDB `car-review`, the encryption salt, the ledger key `carReviewApplied`). Renaming them would break existing pairings and installs.
