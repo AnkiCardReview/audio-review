@@ -46,7 +46,7 @@ Your computer hasn't sent anything yet. On the computer:
 
 ### "N more cards are waiting for audio on your computer" / no audio yet
 Audio is made on your computer, and only while it's plugged in. The first time, it takes roughly 10 seconds per card on a typical laptop.
-- Plug the computer in and close Anki (with **Make new audio by itself** on, which is the default), or use **Tools ▸ Audio Review ▸ Prepare audio**.
+- Plug the computer in and close Anki (with **Make audio by itself when I close Anki** on, the default), or use **Tools ▸ Audio Review ▸ Make audio for today and tomorrow**.
 - A small window shows progress. You can keep using the computer. If the window says *Paused: on battery*, plug in.
 - Leave the lid open while it works: closing the lid usually puts the computer to sleep.
 - Cards reach the phone in batches of 25 as they're ready, so you don't need to wait for the end.

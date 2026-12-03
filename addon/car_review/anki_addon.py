@@ -13,9 +13,9 @@ Automatic:
   "auto_voice" is on and the laptop is plugged in, missing audio is made too, after Anki has closed.
 
 Anki's main screen has an Audio Review bar (main_bar.py): what was last sent and what the phone has
-picked up, with Send to phone, Make audio and send, Check phone and Settings buttons.
+picked up, what's running now (with Stop), and Send to phone, Make audio for today and tomorrow, Check phone and Settings buttons.
 
-Tools ▸ Audio Review menu: Settings, Send to phone, Prepare audio, Make audio for whole decks,
+Tools ▸ Audio Review menu: Settings, Send to phone, Make audio for today and tomorrow, Make audio for whole decks,
 Apply phone answers, Pair phone, Status, Audio stats, Help.
 """
 
@@ -185,7 +185,7 @@ def send_to_car() -> None:
         start_send(pack, voice=False)
         missing = missing_audio(pack)
         tooltip(f"Sending {len(pack['cards']) - missing} cards to your phone."
-                + (f" {missing} still need audio (Tools ▸ Audio Review ▸ Prepare audio)." if missing else ""),
+                + (f" {missing} still need audio (Tools ▸ Audio Review ▸ Make audio for today and tomorrow)." if missing else ""),
                 period=8000)
 
     QueryOp(parent=mw, op=build, success=done).with_progress("Building the card list…").run_in_background()
@@ -397,7 +397,7 @@ def remind_about_audio() -> None:
         missing = missing_audio(pack)
         if missing:
             tooltip(f"Audio Review: {missing} cards in the next {int(setting('days_ahead')) + 1} days have no audio yet. "
-                    "When plugged in: Tools ▸ Audio Review ▸ Prepare audio.", period=12000)
+                    "When plugged in: Tools ▸ Audio Review ▸ Make audio for today and tomorrow.", period=12000)
 
     QueryOp(parent=mw, op=build, success=done).run_in_background()
 
@@ -590,7 +590,7 @@ def show_status() -> None:
     if "ready" in s:
         lines.append(f"Cards on the phone: {s.get('ready', 0)} of {s.get('total', 0)}")
     if s.get("unvoiced"):
-        lines.append(f"Cards still without audio: {s['unvoiced']} (Tools ▸ Audio Review ▸ Prepare audio)")
+        lines.append(f"Cards still without audio: {s['unvoiced']} (Tools ▸ Audio Review ▸ Make audio for today and tomorrow)")
     lines.append(f"New audio made: {s.get('made', 0)} clips in {mins} min")
     lines.append("Every list also holds the next day's cards, made by Anki's scheduler, and the phone "
                  "switches to them when Anki's day changes. Sync or close Anki after your last review of the day.")

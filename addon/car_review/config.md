@@ -6,9 +6,9 @@
 
 **auto_apply**: phone answers are picked up when Anki opens and after each sync. `false` (default) shows what they will do and waits for you to click Apply. `true` applies them straight away (with a backup first) and shows a summary afterwards.
 
-**auto_voice**: `true` (default) makes missing audio automatically when Anki closes while the computer is plugged in. `false` only makes audio when you use Tools ▸ Audio Review ▸ Prepare audio. Audio is never made on battery.
+**auto_voice**: `true` (default) makes missing audio automatically when Anki closes while the computer is plugged in. `false` only makes audio when you use Tools ▸ Audio Review ▸ Make audio for today and tomorrow. Audio is never made on battery.
 
-**main_bar**: `true` (default) shows the Audio Review bar under the deck list on Anki's main screen: when cards were last sent, what the phone has downloaded, and buttons for Send to phone, Make audio and send, Check phone and Settings. `false` hides it (everything is still in Tools ▸ Audio Review).
+**main_bar**: `true` (default) shows the Audio Review bar under the deck list on Anki's main screen: when cards were last sent, what the phone has downloaded, and buttons for Send to phone, Make audio for today and tomorrow, Check phone and Settings. `false` hides it (everything is still in Tools ▸ Audio Review).
 
 
 **python**: leave empty. Only set it if Audio Review's voice helper runs from a Python other than the `CarReview/venv` folder that voice setup makes.

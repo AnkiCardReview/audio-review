@@ -11,7 +11,7 @@
   // A local test relay can be set on a localhost page only (tools: wrangler dev).
   const RELAY = (location.hostname === 'localhost' && localStorage.getItem('relayUrl'))
     || 'https://car-review-relay.ankicardreview.workers.dev/v1';
-  const APP_VERSION = 25; // also in index.html (app.js?v=); sent with grades so problems can be traced
+  const APP_VERSION = 26; // also in index.html (app.js?v=); sent with grades so problems can be traced
   // Audio kept on the phone (Storage ▸ Keep up to; 0 = no limit): the oldest-used clips go first.
   const audioCap = () => { const mb = Number(localStorage.getItem('audioLimit') || 1000); return mb > 0 ? mb * 1e6 : Infinity; };
   const BIG_DOWNLOAD = 50e6;   // ask first before downloading more audio than this at once
@@ -468,7 +468,7 @@
       log(`synced (${why})${got.unchanged ? ': list unchanged' : ''}`);
       if (list) {
         message(list.pending ? `Your computer is still preparing ${list.pending} more cards. Sync again later.`
-          : list.unvoiced ? `${list.unvoiced} more cards are waiting for audio on your computer. Plug it in and close Anki, or use Anki ▸ Tools ▸ Audio Review ▸ Prepare audio.`
+          : list.unvoiced ? `${list.unvoiced} more cards are waiting for audio on your computer. Plug it in and close Anki, or use Anki ▸ Tools ▸ Audio Review ▸ Make audio for today and tomorrow.`
           : !todaysCards().length ? 'Nothing left to review today in your audio decks. 🎉'
           : '');
       }

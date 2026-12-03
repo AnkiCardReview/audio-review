@@ -531,7 +531,7 @@ def send(pack_path: Path, progress: Progress) -> None:
             extra = [dict(c, next_only=1) for c in (nxt["cards"] if nxt else [])
                      if here.get(c["cid"]) != (c["q_audio"], c["a_audio"])]
             cards = pack["cards"] + extra
-            # Once asked to make audio (Prepare audio), a newer quick list (closing Anki) keeps it going.
+            # Once asked to make audio (Make audio for today and tomorrow), a newer quick list (closing Anki) keeps it going.
             # Making audio takes a while and uses power, so only a job with a window does it.
             voicing = voicing or (pack.get("voice_missing", True) and not progress.windowless)
             progress.title = "Audio Review: making audio and sending" if voicing else "Audio Review: sending to your phone"
@@ -651,7 +651,7 @@ def send(pack_path: Path, progress: Progress) -> None:
                         "(open Audio Review and sync), at your next sync or close of Anki.")
         elif unvoiced:
             message += (f" {unvoiced:,} cards have no audio yet: plug in and use "
-                        "Tools ▸ Audio Review ▸ Prepare audio.")
+                        "Tools ▸ Audio Review ▸ Make audio for today and tomorrow.")
         progress.auto_close = True  # the result is also in Tools ▸ Audio Review ▸ Status
         progress.finish(message + (" Stopped early." if progress.stopped else " Done ✓"))
     except Exception as err:

@@ -141,13 +141,15 @@ def main() -> None:
     # Done: says what's missing.
     dialog.go(settings.STEPS.index("Done"))
     settle()
-    check("voice isn't set up" in dialog.summary.text(), "Done page says the voice is missing")
+    check("not set up yet" in dialog.checklist.text(), "Done page says the voice is missing")
     check(not dialog.prepare_button.isEnabled(), "Make audio is disabled without the voice")
 
     # Options and saving.
     dialog.days.setValue(5)
     dialog.auto_apply.setChecked(True)
-    dialog.save()
+    dialog.save_button.click()  # the real button: it once saved without closing or saying so
+    settle()
+    check(not dialog.isVisible(), "Finish saves and closes the setup window")
     cfg = mw.addonManager.config
     check(cfg.get("decks") == ["Medicine::Cardio", "Medicine"] and cfg.get("days_ahead") == 5
           and cfg.get("auto_apply") is True and cfg.get("auto_voice") is True and cfg.get("setup_done") is True,
@@ -158,6 +160,23 @@ def main() -> None:
     check(again.chosen_decks() == ["Medicine::Cardio", "Medicine"], "reopened window keeps the deck order")
     check(again.days.value() == 5 and again.auto_apply.isChecked(), "reopened window keeps the options")
     check(again.save_button.text() == "Save", "settings mode says Save")
+    names = [again.nav.item(i).text() for i in range(again.nav.count())]
+    check(names == ["Decks", "Voice", "Phone & computers", "Options"], f"settings mode shows just the settings pages {names}")
+    check(not again.next_button.isVisible() and not again.back_button.isVisible(), "settings mode has no Next/Back")
+    again.show()
+    for name in settings.SETTINGS_STEPS:
+        again.go_to(name)
+        settle()
+        if name == "Phone":
+            again.qr.setPixmap(settings.qr_pixmap(settings.APP_URL_FOR_SCREENSHOTS))
+        again.grab().save(str(args.shots / f"settings-{name.lower()}.png"))
+    writes = mw.addonManager.writes
+    again.auto_voice.setChecked(False)
+    again.save_button.click()
+    settle()
+    check(mw.addonManager.writes == writes + 1 and mw.addonManager.config.get("auto_voice") is False,
+          "Save writes the settings")
+    check(not again.isVisible(), "Save closes the window")
 
     mw.col.close(downgrade=False)
     print(f"\nScreenshots: {args.shots}")

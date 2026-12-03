@@ -24,23 +24,18 @@ Nothing here needs an account, a terminal or any settings files.
 
 ## 2. The setup window
 
-A few seconds after Anki restarts, the **Audio Review setup** window opens by itself. It has six steps on the left; **Next** walks through them. You can open it again any time from **Tools ▸ Audio Review ▸ Settings**.
+A few seconds after Anki restarts, the **Audio Review setup** window opens by itself. It walks through six steps: **Welcome, Decks, Voice, Phone & computers, Options, Done**. **Next** moves on; you can also click a step on the left.
+
+Later, **Tools ▸ Audio Review ▸ Settings** (or **Settings…** in the box under your decks) opens just the settings: **Decks, Voice, Phone & computers, Options**, with **Save** and **Cancel**.
 
 ![The welcome step](images/wizard-welcome.png)
 
 ### Decks
-Tick the decks to hear as audio. Ticking a deck includes its subdecks. Each ticked deck appears in **Play order** on the right, and the phone plays them one at a time, top to bottom. Use **↑ Up** / **↓ Down** (or drag) to change the order.
+Tick the decks to hear. Subdecks come along. Each ticked deck appears in **Play order** on the right, and the phone plays them one at a time, top to bottom. Drag them, or use **↑ Up** / **↓ Down**, to change the order.
 
 The first time, every top-level deck with cards due is ticked for you. That's a fine start.
 
 ![The decks step](images/wizard-decks.png)
-
-### Options
-The defaults suit most people:
-- **Also send cards due in the next 1 day** (the default). Each list also carries the next day's exact cards, so 1 is enough when you open Anki most days; more covers days without Anki, with bigger downloads. Cards are only ever played on the day they're due.
-- **Make audio for whole decks** (Tools ▸ Audio Review): voices every card in your audio decks ahead of time, the ones you'll need soonest first, after showing how many clips that is and how long it should take on this computer (measured as it makes audio). It runs only when you start it, on the charger, and you can pause or stop it.
-- **Make new audio by itself when I close Anki while plugged in** (on). Leave this on.
-- **Apply my phone answers without asking first** (off). Phone answers are picked up when Anki opens and each time it syncs (the Sync button or automatic sync). While it's off, Anki shows you what your phone answers will do and waits for you to click **Apply**.
 
 ### Voice
 Press **Set up the voice**. Audio Review downloads its own voice, about **340 MB**, into a folder called `CarReview` in your home folder:
@@ -51,9 +46,14 @@ Press **Set up the voice**. Audio Review downloads its own voice, about **340 MB
 
 Nothing is installed system-wide, and you won't be asked for an administrator password. Every file is checked against a fixed fingerprint before it's used. It takes about 3–10 minutes; you can press **Next** and carry on while it runs. When it's done you'll see **✓ The voice is ready.**
 
+**Speed (optional):** how many processor threads to use (3 leaves the computer free while you study), and on a computer with an NVIDIA graphics card, **Use my NVIDIA graphics card** (a 1.3 GB download, about 3× faster).
+
 ![The voice step](images/wizard-voice.png)
 
-### Phone
+### Phone & computers
+The top line says where this computer stands: connected to your phone, or not yet.
+
+**Connect your phone:**
 1. Open your phone's **Camera** and point it at the QR code. Tap the link that appears.
 2. **Add Audio Review to your Home Screen:**
    - **iPhone (Safari):** tap Share **□↑** ▸ **Add to Home Screen** ▸ **Add**.
@@ -62,17 +62,28 @@ Nothing is installed system-wide, and you won't be asked for an administrator pa
 
 The phone shows **Paired ✓** and a short walk-through of the buttons and a safety note. Tap **I understand**.
 
+**Use Anki on more than one computer?** See [More than one computer](#more-than-one-computer) below: **Add another computer** on the one your phone is connected to, **Join from another computer** on the other.
+
 ![The phone step](images/wizard-phone.png)
 
+### Options
+The defaults suit most people:
+- **Send cards due in the next 1 day(s) too** (the default). Their audio reaches the phone ahead of time. 1 is enough when you open Anki most days; cards are only played on the day they're due.
+- **Make audio by itself when I close Anki (only while plugged in)** (on). It runs in a window you can stop. Turn it off if you'd rather only make audio when you press **Make audio for today and tomorrow**, or on a slow computer when another of your computers makes the audio.
+- **Apply my phone answers without asking** (off). Answers are picked up when Anki opens and when it syncs. While it's off, Anki shows what they'll do and waits for you to click **Apply**.
+- **Show Audio Review on Anki's main screen** (on): the box under your decks.
+
 ### Done
-The last step lists anything still missing and what happens from now on. If the voice is ready, press **Make audio and send to my phone now**, ideally with the computer plugged in. A small window shows progress. The first time, this takes roughly 10 seconds per card on a typical laptop (faster on newer computers). You can keep using the computer while it works, and it pauses on battery. Cards appear on the phone in batches as they're ready, so you don't have to wait for the end.
+A checklist shows what's ready and what's left. If the voice is ready, press **Make audio for today and tomorrow now**, ideally with the computer plugged in. A window shows progress, and you can keep using the computer. Cards appear on the phone in batches as they're ready, so you don't have to wait for the end.
 
 Press **Finish**.
+
+**Making audio for whole decks** (Tools ▸ Audio Review): voices every card in your decks ahead of time, the ones you'll need soonest first, after showing how long it should take on this computer. It runs only when you start it, in a window you can pause or stop.
 
 ## 3. Your first session
 
 **Before you go:**
-1. Close (or sync) Anki on the computer. It sends your due cards to the phone. (If you just did "Make audio and send", that's already happened.)
+1. Close (or sync) Anki on the computer. It sends your due cards to the phone. (If you just pressed "Make audio for today and tomorrow now", that's already happened.)
 2. Open Audio Review on the phone, ideally on Wi-Fi. It downloads the cards and their audio. **Cards left today** and **Offline** show how many are ready.
 3. Connect your headphones, or the phone to your car's Bluetooth. **Close Spotify or any other music app**, or it may take over the buttons.
 4. Tap **Start**, lock the phone and put it away. It plays the first question.
