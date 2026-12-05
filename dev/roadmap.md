@@ -76,3 +76,4 @@
   - The phone's study-time estimate counts replays (`took`): it had promised about 150 cards in 30 minutes to someone who got through 80. Anki's review times are unchanged.
   - New cards stay off, now explained in setup and the FAQ: a word said wrong is easy to spot on a card you know.
   - Help rewritten: a short README, a one-page Getting started, the FAQ. It had said about 10 s of voice a card on a typical laptop; measured, it's about 4 s on the slow laptop (2 clips at 1.8 s).
+  - **Report a problem** in Anki and on the phone (v29): the user's own words plus versions, settings, counts and logs, with names and card text left out, to the relay (`/v1/report`, read with `tools/reports.py`). Replaces asking testers to find and send log files.

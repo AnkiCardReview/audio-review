@@ -11,7 +11,7 @@
   // A local test relay can be set on a localhost page only (tools: wrangler dev).
   const RELAY = (location.hostname === 'localhost' && localStorage.getItem('relayUrl'))
     || 'https://car-review-relay.ankicardreview.workers.dev/v1';
-  const APP_VERSION = 28; // also in index.html (app.js?v=); sent with grades so problems can be traced
+  const APP_VERSION = 29; // also in index.html (app.js?v=); sent with grades so problems can be traced
   // Audio kept on the phone (Storage ▸ Keep up to; 0 = no limit): the oldest-used clips go first.
   const audioCap = () => { const mb = Number(localStorage.getItem('audioLimit') || 1000); return mb > 0 ? mb * 1e6 : Infinity; };
   const BIG_DOWNLOAD = 50e6;   // ask first before downloading more audio than this at once
@@ -1677,6 +1677,78 @@
   });
   $('intro-done').addEventListener('click', () => { localStorage.setItem('introDone', '1'); showHome(); window.scrollTo(0, 0); });
   $('show-intro').addEventListener('click', () => { localStorage.removeItem('introDone'); showHome(); window.scrollTo(0, 0); });
+
+  // ---------- Report a problem ----------
+  // The user's own words, plus what helps find the cause. Never card text (the log has card
+  // numbers only) and never the pairing code: only the start of the box's name, which matches the
+  // computer's reports and can't be used to read or write anything.
+  async function problemReport() {
+    const settings = {};
+    for (const el of document.querySelectorAll('#home input[id], #home select[id]')) {
+      if (el.closest('#report')) continue;
+      settings[el.id] = el.type === 'checkbox' ? el.checked : el.value;
+    }
+    let storage = null;
+    try { const e = await navigator.storage.estimate(); storage = { used_mb: Math.round(e.usage / 1e6), quota_mb: Math.round(e.quota / 1e6) }; } catch { /* not offered */ }
+    let persisted = null;
+    try { persisted = await navigator.storage.persisted(); } catch { /* not offered */ }
+    const d = state ? dayStats() : null;
+    return {
+      message: $('report-text').value.trim(),
+      contact: $('report-contact').value.trim(),
+      from: 'phone',
+      sent: new Date().toString(),
+      app: APP_VERSION,
+      phone: { agent: navigator.userAgent, platform: navigator.platform, ios: isIOS, home_screen_app: standalone,
+        screen: `${screen.width}x${screen.height}`, online: navigator.onLine, touch: navigator.maxTouchPoints },
+      phone_pairing: keys ? keys.box.slice(0, 8) : null,
+      settings: { ...settings, keys: keyMap, audioLimit: localStorage.getItem('audioLimit') },
+      list: list ? { cards: list.cards.length, made_at: list.made_at, anki_today: list.anki_today, pending: list.pending || 0,
+        ratings: list.ratings || null } : null,
+      today: state ? { day: state.day, answers: d.answers, cards: d.cards, minutes: d.mins, sessions: d.sessions.length,
+        unsent: unsent(), done: Object.keys(state.done || {}).length, learning: Object.keys(state.learning || {}).length } : null,
+      habits: studyHabits(),
+      audio: { clips: audioReady.size, storage, persisted },
+      timing: (state?.timing || []).slice(-200),
+      log: logLines.slice(-200),
+    };
+  }
+  $('report-open').addEventListener('click', () => {
+    $('report').classList.toggle('hidden');
+    if (!$('report').classList.contains('hidden')) $('report-text').focus();
+  });
+  $('report-see').addEventListener('click', async (e) => {
+    e.preventDefault();
+    const pre = $('report-preview');
+    pre.classList.toggle('hidden');
+    if (!pre.classList.contains('hidden')) pre.textContent = JSON.stringify(await problemReport(), null, 2);
+  });
+  $('report-send').addEventListener('click', async () => {
+    const status = $('report-status');
+    if (!$('report-text').value.trim()) { status.textContent = 'Please describe what happened first: that\'s the most useful part.'; return; }
+    const report = await problemReport();
+    let body = JSON.stringify(report);
+    while (body.length > 250000 && report.log.length) { report.log = report.log.slice(50); report.timing = report.timing.slice(50); body = JSON.stringify(report); }
+    $('report-send').disabled = true;
+    status.textContent = 'Sending…';
+    try {
+      // A plain-text POST: no CORS preflight, like the other phone uploads.
+      const r = await fetch(`${RELAY}/report`, { method: 'POST', body, signal: timeout() });
+      if (r.status === 429) throw new Error('too many reports from here today');
+      if (r.status === 404) throw new Error('the server doesn\'t take reports yet');
+      if (!r.ok) throw new Error(`the server answered ${r.status}`);
+      const { id } = await r.json();
+      status.textContent = `Sent: thank you! It's report number ${id}.`;
+      $('report-text').value = '';
+      $('report-preview').classList.add('hidden');
+      log(`problem report ${id} sent`);
+    } catch (err) {
+      const offline = err.name === 'AbortError' || err.name === 'TypeError';
+      status.textContent = `Couldn't send it (${offline ? 'no connection?' : err.message}). Your words are kept here: try again ${offline ? 'when you\'re online' : 'later'}.`;
+    } finally {
+      $('report-send').disabled = false;
+    }
+  });
   $('d-fwd').addEventListener('click', pressed('screen', forward));
   $('d-back').addEventListener('click', pressed('screen', leftAction));
   $('d-prev').addEventListener('click', pressed('screen', backACard));

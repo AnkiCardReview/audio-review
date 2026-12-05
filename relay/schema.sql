@@ -22,3 +22,16 @@ CREATE TABLE IF NOT EXISTS files (
 );
 
 CREATE INDEX IF NOT EXISTS files_updated ON files (updated);
+
+-- Added 2026-12-05: problem reports (Report a problem in Anki and on the phone). Not encrypted by
+-- the user's devices: the user writes the report and sees all it holds before sending. Readable
+-- only with the REPORTS_KEY secret; deleted after 30 days. On an existing database, running this
+-- whole file again adds the table (everything here is IF NOT EXISTS).
+CREATE TABLE IF NOT EXISTS reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  created INTEGER NOT NULL,    -- milliseconds since 1970
+  sender TEXT NOT NULL,        -- SHA-256 of the sender's address and the UTC day, for the daily cap only
+  data TEXT NOT NULL           -- the report, as JSON
+);
+CREATE INDEX IF NOT EXISTS reports_created ON reports (created);
+CREATE INDEX IF NOT EXISTS reports_sender ON reports (sender);

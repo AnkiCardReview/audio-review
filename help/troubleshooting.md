@@ -73,7 +73,7 @@ The voice downloads by itself the first time the setup window opens. If it stopp
 - Check your internet connection and press **Try again** (at the bottom of the setup window, or in Settings ▸ Voice). It continues where it stopped.
 - It needs about 650 MB of free disk space.
 - Corporate or school computers sometimes block downloads from GitHub or PyPI; try another network.
-- Details are in `CarReview/setup.log` in your home folder. Include that file if you [report a problem](https://github.com/AnkiCardReview/audio-review/issues).
+- Details are in `CarReview/setup.log` in your home folder. **Tools ▸ Audio Review ▸ Report a problem** sends it along with your description.
 
 ---
 
@@ -94,7 +94,7 @@ The answers are from a session before Anki's day changed (usually 4 am). Applyin
 **Edit ▸ Undo** right away reverts the whole batch in one step. Anki also made a backup just before applying (**File ▸ Switch Profile ▸ Open Backup…**).
 
 ### "Problems (please report these)"
-Audio Review checks every card after applying it. If Anki's result differs from what Anki promised, it tells you instead of hiding it. Please [open an issue](https://github.com/AnkiCardReview/audio-review/issues) with the message (it contains card IDs, not card text).
+Audio Review checks every card after applying it. If Anki's result differs from what Anki promised, it tells you instead of hiding it. Please send it with **Tools ▸ Audio Review ▸ Report a problem**, pasting the message into the box (it contains card IDs, not card text).
 
 ---
 
@@ -134,4 +134,4 @@ No. Everything is encrypted on your computer or phone before it's sent, and the 
 No. Audio Review is free and open source. The only cost is your computer's electricity while it makes audio.
 
 ### Something else?
-[Open an issue on GitHub](https://github.com/AnkiCardReview/audio-review/issues). Please never paste your QR code or pairing link.
+Use **Report a problem**: **Tools ▸ Audio Review ▸ Report a problem** in Anki, or **More ▸ Report a problem** on the phone. Describe it in your own words; it adds the versions, settings and logs that help find the cause, never card text (see [what's in a report](../PRIVACY.md#problem-reports)). Or [open an issue on GitHub](https://github.com/AnkiCardReview/audio-review/issues). Please never paste your QR code or pairing link.

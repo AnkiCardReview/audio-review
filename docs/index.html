@@ -51,6 +51,10 @@
   .hidden { display: none !important; }
   details summary { cursor: pointer; color: var(--muted); }
   #log { font: 12px/1.5 ui-monospace, Menlo, monospace; color: var(--muted); white-space: pre-wrap; max-height: 220px; overflow-y: auto; }
+  /* Report a problem (More) */
+  #report textarea, #report input { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+  #report-preview { font: 11px/1.4 ui-monospace, Menlo, monospace; color: var(--muted); white-space: pre-wrap; word-break: break-all; max-height: 260px; overflow-y: auto; }
   a { color: var(--accent); }
   ol.steps { color: var(--muted); margin: 6px 0; padding-left: 22px; }
   ol.steps li { margin: 6px 0; }
@@ -309,6 +313,17 @@
       <summary>More</summary>
       <p class="hint">App version <b id="app-version"></b></p>
       <button id="show-intro">How the buttons work</button>
+      <button id="report-open">Report a problem</button>
+      <div id="report" class="hidden">
+        <p><b style="color: var(--text)">What happened?</b> In your own words: what you did, what you expected, and what happened instead. Roughly when, too.</p>
+        <textarea id="report-text" rows="5" placeholder="For example: the headphone buttons stopped working after a phone call."></textarea>
+        <p class="hint">How can we reach you about it? (optional: your name or email)</p>
+        <input id="report-contact" type="text" autocomplete="off">
+        <p class="hint">Sent with it, to help find the cause: the app version, your phone type, settings, today's counts and the log below. <b>Never your cards or your pairing code.</b> <a href="#" id="report-see">See exactly what's sent</a></p>
+        <pre id="report-preview" class="hidden"></pre>
+        <button id="report-send" class="primary">Send</button>
+        <p id="report-status" class="hint"></p>
+      </div>
       <p class="links"><a href="https://github.com/AnkiCardReview/audio-review/blob/main/help/troubleshooting.md">Help &amp; troubleshooting</a> · <a href="https://github.com/AnkiCardReview/audio-review/blob/main/PRIVACY.md">Privacy</a> · <a href="https://github.com/AnkiCardReview/audio-review/blob/main/TERMS.md">Terms</a></p>
       <button id="clear-today">Reset today's progress on this phone</button>
       <button id="unpair">Unpair this phone</button>
@@ -353,6 +368,6 @@
     <p class="hint d-help">Hold 🔒 to lock the screen for your pocket: your remote and headphone buttons keep working.<br>Headphones or steering wheel: ⏭ answer, ⏭ again = Good, ⏮ = Again.<br>On a question: ⏮ repeats it, ⏮⏮ goes back a card, ⏮⏮⏮ skips it.<br>In a car, press about once a second; most cars drop faster presses.</p>
   </section>
 </main>
-<script src="app.js?v=28"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>

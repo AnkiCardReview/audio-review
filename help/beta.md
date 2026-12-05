@@ -26,15 +26,13 @@ New test builds come often. The **Audio Review** box under your decks says **An 
 - Your cards are encrypted on your computer and phone; the mailbox in between only ever holds scrambled bytes, for at most 3 days. Nobody else, including whoever runs Audio Review, can read them. See [Privacy](../PRIVACY.md).
 
 ## When something's off
-Please send:
-1. **What happened** and what you expected, roughly when, on which computer and phone.
-2. A screenshot of **Tools ▸ Audio Review ▸ Status**.
-3. **The logs** from the `CarReview` folder in your home folder (Windows: `C:\Users\<you>\CarReview`; Mac: Finder ▸ Go ▸ Home ▸ `CarReview`): `helper.log` (sending and making audio) and `setup.log` (the voice download). `helper.log` has the first few words of cards as audio is made: delete those lines if you'd rather not share them.
-4. For the phone: a screenshot of the log under **More** at the bottom of the app (the app version is at the top of **More**).
+Use **Report a problem**: in Anki, **Tools ▸ Audio Review ▸ Report a problem**; on the phone, **More ▸ Report a problem**. Say in your own words what happened, what you expected, and roughly when. Send it from the side where it went wrong; if you're not sure, send it from both.
 
-**Never send** `pairing.json`, your QR code or the pairing link.
+It adds what helps find the cause (versions, settings, counts and the logs) but no card text, deck names or pairing code: **See exactly what's sent** shows all of it first. [What's in a report](../PRIVACY.md#problem-reports).
 
-Send it to whoever invited you, or [open an issue on GitHub](https://github.com/AnkiCardReview/audio-review/issues) (it's public, so leave card text out).
+If it can't be sent, Anki offers to save it as a file: send that file to whoever invited you. On the phone, your words stay in the box until you're online again.
+
+**Never send** `pairing.json`, your QR code or the pairing link. You can also [open an issue on GitHub](https://github.com/AnkiCardReview/audio-review/issues), but it's public, so leave card text out.
 
 ## Leaving the test
 See [Removing Audio Review](setup.md#removing-audio-review). Your Anki collection keeps every answer you applied, as normal reviews.

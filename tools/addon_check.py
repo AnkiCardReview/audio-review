@@ -256,6 +256,109 @@ def main() -> None:
     leftovers = [p for p in Path(tempfile.gettempdir()).glob("audio-review-update-*")]
     check(not leftovers, "the downloaded file is cleaned up")
 
+    # ---- Report a problem ----
+    import platform
+
+    from car_review import report
+    from car_review.common import load_pairing
+
+    config.config = {"decks": ["Medicine", "Medicine::Cardio"], "profile": "Alice", "setup_done": True}
+    mw.addonManager = config  # back from Anki's real installer, used for the updates above
+    mw.pm.profiles = lambda: ["Alice", "Bob"]
+    pairing = load_pairing(create=True)
+    home_dir = str(Path.home())
+    (HOME / "helper.log").write_text(
+        f"2026-12-05 10:00:00 sent: 12 cards from Medicine::Cardio on {platform.node()}\n"
+        f"2026-12-05 10:00:01 voicing \"Warfarin inhibits vitamin K epoxide reductase\"\n"
+        f"2026-12-05 10:00:02 cache in {home_dir}\\CarReview\\audio-cache\n", encoding="utf-8")
+    (HOME / "setup.log").write_text("voice ready\n", encoding="utf-8")
+    (HOME / "status.json").write_text(json.dumps({"state": "done", "ready": 12, "total": 12}))
+    data = report.gather("  The phone said waiting, Medicine deck.  ", "a friend", anki_addon.setting,
+                         {"version": "26.09.4", "profile": "Alice", "profiles": ["Alice", "Bob"]})
+    text = json.dumps(data, ensure_ascii=False)
+    check(data["message"] == "The phone said waiting, Medicine deck." and data["contact"] == "a friend",
+          "the user's own words go as written")
+    rest = json.dumps({k: v for k, v in data.items() if k not in ("message", "contact")}, ensure_ascii=False)
+    check("Medicine" not in rest and "<deck" in rest, "deck names are replaced")
+    check(home_dir not in text and home_dir.replace("\\", "/") not in text, "the home folder is replaced")
+    check(len(platform.node()) < 2 or platform.node() not in rest, "the computer's name is replaced")
+    check("Alice" not in rest and "Bob" not in rest, "profile names are replaced")
+    check("Warfarin" not in text, "quoted text in the logs (maybe card text) is left out")
+    check(pairing.code not in text and pairing.write_key not in text and data["phone_pairing"] == pairing.box_id[:8],
+          "no pairing code or key; only the start of the box's name, to match the phone's reports")
+    check(data["files"]["status.json"]["ready"] == 12 and data["logs"]["setup.log"] == ["voice ready"]
+          and data["settings"]["decks"] == 2 and data["profiles"]["count"] == 2,
+          f"status, logs and settings are in it ({data['files'].get('status.json')}, {data['logs']['setup.log']}, "
+          f"{data['settings']['decks']} decks, {data['profiles']})")
+
+    class Relay(http.server.BaseHTTPRequestHandler):
+        answer = (200, {"ok": True, "id": 7})
+        got: list = []
+
+        def do_POST(self):  # noqa: N802
+            Relay.got.append((self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+            status, body = Relay.answer
+            self.send_response(status)
+            self.end_headers()
+            self.wfile.write(json.dumps(body).encode())
+
+        def log_message(self, *a):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Relay)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    report.RELAY = f"http://127.0.0.1:{server.server_address[1]}/v1"
+    check(report.send(data) == 7 and Relay.got[-1][0] == "/v1/report" and Relay.got[-1][1]["message"] == data["message"],
+          "sent to the relay's /report, and its number comes back")
+    reasons = []
+    for status, want in ((429, "Too many"), (404, "doesn't take reports")):
+        Relay.answer = (status, {"error": "x"})
+        try:
+            report.send(data)
+        except report.SendError as err:
+            reasons.append(want in str(err))
+    report.RELAY = "http://127.0.0.1:9/v1"
+    try:
+        report.send(data)
+    except report.SendError as err:
+        reasons.append("internet" in str(err))
+    check(reasons == [True, True, True], "a refused or unreachable relay gives a plain reason")
+    saved = report.save(data, TMP)
+    check(saved.parent == TMP and json.loads(saved.read_text(encoding="utf-8"))["message"] == data["message"],
+          "it can be saved to a file instead")
+
+    # The window: nothing goes without a description; Send sends it, in the background.
+    from aqt.qt import QApplication as App, QPlainTextEdit
+
+    report.RELAY = f"http://127.0.0.1:{server.server_address[1]}/v1"
+    Relay.answer = (200, {"ok": True, "id": 8})
+
+    def with_progress(task, on_done, **_kw):
+        future = Future()
+        try:
+            future.set_result(task())
+        except Exception as err:  # noqa: BLE001
+            future.set_exception(err)
+        on_done(future)
+
+    mw.taskman = SimpleNamespace(with_progress=with_progress)
+    anki_addon.report_problem()
+    window = next(w for w in App.topLevelWidgets() if w.windowTitle() == "Audio Review: report a problem")
+    from aqt.qt import QPushButton
+    send_button = next(b for b in window.findChildren(QPushButton) if b.text() == "Send")
+    before = len(Relay.got)
+    send_button.click()
+    check(len(Relay.got) == before and "describe what happened" in shown[-1], "Send with no description asks for one")
+    window.findChild(QPlainTextEdit).setPlainText("Nothing played after the update.")
+    send_button.click()
+    check(len(Relay.got) == before + 1 and Relay.got[-1][1]["message"] == "Nothing played after the update."
+          and "report number 8" in shown[-1], "Send sends the description and says its number")
+    menus = [a.menu() for a in mw.form.menuTools.actions() if a.menu()]
+    check(any(a.text() == "Report a problem…" for m in menus for a in m.actions()),
+          "Tools ▸ Audio Review has Report a problem…")
+    window.close()
+    server.shutdown()
+
     col.close(downgrade=False)
     shutil.rmtree(TMP, ignore_errors=True)
     print("All passed" if not failures else f"{len(failures)} failed")

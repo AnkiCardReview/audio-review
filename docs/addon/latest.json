@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
-  "build": 1796497708,
+  "build": 1796500872,
   "file": "audio_review.ankiaddon",
-  "size": 210607,
-  "sha256": "2d9d713a2149085827e787d16fe92509a3196a4f40fcf6be8b57390481058626",
+  "size": 214717,
+  "sha256": "24066f71c86ef144a1b671b773bace5270a48d934b21fa845838334ee8c7cf9e",
   "min_point_version": 241100,
-  "source": "abc9cc328135124e9d0c9ea270516a5ce582f968de541d1569e5fb0e2b0aa9a2",
-  "notes": "Simpler setup: three steps, and the voice downloads by itself. Hard and Easy from a remote. Clearer pronunciation of acronyms and mnemonics."
+  "source": "ae391f8972378f1c4cd52b3577bb60a8ad0fd567df9947b639167aa9a5271ac5",
+  "notes": "Report a problem: Tools \u25b8 Audio Review \u25b8 Report a problem sends your own description plus versions, settings and logs (no card text or names) so problems can be fixed."
 }

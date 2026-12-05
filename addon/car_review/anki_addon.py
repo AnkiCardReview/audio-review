@@ -787,6 +787,92 @@ def show_stats() -> None:
             success=done).failure(lambda err: showWarning(f"Couldn't make the audio stats: {err}")).run_in_background()
 
 
+# ---------- Report a problem ----------
+
+def report_problem() -> None:
+    """The user describes the problem in their own words; report.py adds what helps find the cause.
+    They can read all of it first, and save it to a file if it can't be sent."""
+    from anki.buildinfo import version as anki_version
+    from aqt.qt import QLineEdit, QPlainTextEdit, QPushButton
+    from aqt.utils import openFolder
+
+    from . import report
+
+    dialog = QDialog(mw)
+    dialog.setWindowTitle("Audio Review: report a problem")
+    dialog.setMinimumWidth(560)
+    layout = QVBoxLayout(dialog)
+    ask = QLabel("<b>What happened?</b> In your own words: what you did, what you expected, and what "
+                 "happened instead. Roughly when, too.")
+    ask.setWordWrap(True)
+    layout.addWidget(ask)
+    message = QPlainTextEdit()
+    message.setPlaceholderText("For example: I closed Anki last night, but this morning the phone still said "
+                               "\"Waiting for your first audio list\".")
+    message.setMinimumHeight(140)
+    layout.addWidget(message)
+    layout.addWidget(QLabel("How can we reach you about it? (optional: your name or email)"))
+    contact = QLineEdit()
+    layout.addWidget(contact)
+    note = QLabel("Sent with it, to help find the cause: versions, settings, what the last sends did and the "
+                  "recent logs. <b>Never your cards, your QR code or your audio.</b> Your computer's name, "
+                  "folders, profile and deck names are replaced by placeholders.")
+    note.setWordWrap(True)
+    layout.addWidget(note)
+    see = QPushButton("See exactly what's sent…")
+    see.setFlat(True)
+    see.setStyleSheet("text-align: left; color: palette(link);")
+    layout.addWidget(see)
+    buttons = QDialogButtonBox()
+    send_button = buttons.addButton("Send", QDialogButtonBox.ButtonRole.AcceptRole)
+    buttons.addButton(QDialogButtonBox.StandardButton.Cancel)
+    buttons.rejected.connect(dialog.reject)
+    layout.addWidget(buttons)
+
+    def build() -> dict:
+        names = list(mw.pm.profiles()) if mw.pm else []
+        return report.gather(message.toPlainText(), contact.text(), setting,
+                             {"version": anki_version, "profile": mw.pm.name if mw.pm else "", "profiles": names})
+
+    def show_contents() -> None:
+        showText(json.dumps(build(), indent=2, ensure_ascii=False), parent=dialog,
+                 title="Audio Review: what the report sends", minWidth=640, minHeight=560)
+
+    def offer_file(data: dict, reason: str) -> None:
+        if askUser(f"{reason}\n\nSave the report as a file instead, to send it yourself (by email, say)?",
+                   parent=dialog, title="Audio Review"):
+            path = report.save(data)
+            showInfo(f"Saved as:\n{path}\n\nSend that file to whoever invited you to try Audio Review.", parent=dialog)
+            openFolder(str(path.parent))
+            dialog.accept()
+
+    def submit() -> None:
+        if not message.toPlainText().strip():
+            showWarning("Please describe what happened first: that's the most useful part.", parent=dialog)
+            return
+        data = build()
+        send_button.setEnabled(False)
+
+        def done(future) -> None:
+            send_button.setEnabled(True)
+            try:
+                number = future.result()
+            except report.SendError as err:
+                offer_file(data, f"The report couldn't be sent. {err}")
+                return
+            except Exception as err:  # noqa: BLE001 - say what happened rather than lose the report
+                offer_file(data, f"The report couldn't be sent ({err}).")
+                return
+            showInfo(f"Sent: thank you! It's report number {number}.", parent=dialog, title="Audio Review")
+            dialog.accept()
+
+        mw.taskman.with_progress(lambda: report.send(data), done, label="Sending the report…", parent=dialog)
+
+    see.clicked.connect(show_contents)
+    send_button.clicked.connect(submit)
+    dialog.show()
+
+
 # ---------- Setup ----------
 
 def open_settings_menu() -> None:
@@ -808,6 +894,7 @@ def setup() -> None:
                       ("Audio stats", show_stats),
                       (None, None),
                       ("Check for updates", lambda: check_for_updates(manual=True)),
+                      ("Report a problem…", report_problem),
                       ("Help", lambda: openLink(HELP_URL))):
         if label is None:
             menu.addSeparator()

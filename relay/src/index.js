@@ -19,6 +19,14 @@
 //
 // Files older than 3 days are deleted by the daily cron job.
 //
+// Problem reports (from Report a problem in Anki and on the phone), the one thing here that isn't
+// encrypted by the user's devices: the user writes it and sees everything it holds before sending.
+//   POST   /v1/report               send a report (a JSON object, at most 300 KB)
+//   GET    /v1/report?after=<id>    read reports      (header X-Admin-Key: the REPORTS_KEY secret)
+//   DELETE /v1/report?upto=<id>     delete read ones  (header X-Admin-Key)
+// Each sender may send 20 a day and everyone together 300 a day; reports are deleted after 30
+// days. Without the REPORTS_KEY secret nobody can read them, and reading answers 404.
+//
 // D1's free plan allows 5 million rows read a day for everyone together, so every request
 // touches only the rows it needs: each box keeps a running total of its bytes (no summing on
 // upload), and prefix listings are index ranges rather than a scan of the whole box. A daily
@@ -32,6 +40,10 @@ const MAX_DAY_WRITES = 600; // uploads and deletes per box per UTC day; a normal
 const MAX_BATCH = 90; // names in one batch delete (D1 allows 100 values per query, the box is one)
 const KEEP_MS = 3 * 24 * 60 * 60 * 1000;
 const BOX = /^[0-9a-f]{64}$/;
+const MAX_REPORT_BYTES = 300_000;
+const MAX_REPORTS_PER_SENDER = 20; // a day
+const MAX_REPORTS_PER_DAY = 300; // everyone together
+const REPORT_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 const NAME = /^[a-z0-9][a-z0-9/_.-]{0,127}$/;
 
 export default {
@@ -59,12 +71,16 @@ export default {
     await env.DB.prepare(
       "DELETE FROM boxes WHERE created < ? AND box NOT IN (SELECT DISTINCT box FROM files)"
     ).bind(Date.now() - 30 * 24 * 60 * 60 * 1000).run();
+    try {
+      await env.DB.prepare("DELETE FROM reports WHERE created < ?").bind(Date.now() - REPORT_KEEP_MS).run();
+    } catch { /* no reports table yet (schema.sql not run again since 2026-12-05) */ }
   },
 };
 
 async function route(request, env) {
   const url = new URL(request.url);
   const parts = url.pathname.split("/").filter(Boolean);
+  if (parts[0] === "v1" && parts[1] === "report" && parts.length === 2) return reports(request, env, url);
   if (parts[0] !== "v1" || !BOX.test(parts[1] || "")) return json({ error: "not found" }, 404);
   const box = parts[1];
   const name = parts.slice(2).join("/");
@@ -181,6 +197,47 @@ async function checkWriteKey(key, env, box) {
     row = await lookup();
   }
   return row.write_hash === hash ? row : json({ error: "wrong write key" }, 403);
+}
+
+async function reports(request, env, url) {
+  if (request.method === "POST") {
+    const raw = await request.arrayBuffer();
+    if (raw.byteLength > MAX_REPORT_BYTES) return json({ error: "report too large" }, 413);
+    const text = new TextDecoder().decode(raw);
+    let report;
+    try { report = JSON.parse(text); } catch { return json({ error: "not a report" }, 400); }
+    if (!report || typeof report !== "object" || typeof report.message !== "string") return json({ error: "not a report" }, 400);
+    const now = Date.now();
+    const dayStart = Math.floor(now / 86_400_000) * 86_400_000;
+    // Who sent it, only to cap reports a day: a hash of the address and the day, never the address.
+    const sender = await sha256Hex(`${request.headers.get("CF-Connecting-IP") || "?"} ${dayStart}`);
+    const [mine, all] = await env.DB.batch([
+      env.DB.prepare("SELECT count(*) AS n FROM reports WHERE sender = ?").bind(sender),
+      env.DB.prepare("SELECT count(*) AS n FROM reports WHERE created >= ?").bind(dayStart),
+    ]);
+    if (mine.results[0].n >= MAX_REPORTS_PER_SENDER || all.results[0].n >= MAX_REPORTS_PER_DAY) {
+      return json({ error: "too many reports today" }, 429);
+    }
+    const row = await env.DB.prepare("INSERT INTO reports (created, sender, data) VALUES (?, ?, ?) RETURNING id")
+      .bind(now, sender, text).first();
+    return json({ ok: true, id: row.id });
+  }
+  // Reading and deleting: only with the REPORTS_KEY secret (set with `wrangler secret put`).
+  if (!env.REPORTS_KEY) return json({ error: "not found" }, 404);
+  const given = await sha256Hex(request.headers.get("X-Admin-Key") || "");
+  if (given !== await sha256Hex(env.REPORTS_KEY)) return json({ error: "wrong key" }, 403);
+  if (request.method === "GET") {
+    const after = Number(url.searchParams.get("after") || 0);
+    const { results } = await env.DB.prepare("SELECT id, created, data FROM reports WHERE id > ? ORDER BY id LIMIT 50")
+      .bind(after).all();
+    return json({ reports: results });
+  }
+  if (request.method === "DELETE") {
+    const upto = Number(url.searchParams.get("upto") || 0);
+    const { meta } = await env.DB.prepare("DELETE FROM reports WHERE id <= ?").bind(upto).run();
+    return json({ ok: true, deleted: meta.changes });
+  }
+  return json({ error: "method not allowed" }, 405);
 }
 
 // Size of a file already in the box (0 if none): one row read through the primary key.

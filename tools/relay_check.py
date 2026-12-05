@@ -98,6 +98,33 @@ def main() -> None:
     r = requests.delete(box, headers=auth, timeout=30)
     check("box deleted", r.status_code == 200 and requests.get(f"{box}/list", timeout=30).status_code == 404)
 
+    # Problem reports. Reading them needs the REPORTS_KEY secret: from RELAY_ADMIN_KEY, else
+    # local/reports-key.txt. Without it the test report is left to expire (30 days).
+    report = f"{RELAY}/report"
+    r = requests.post(report, data='{"message": "relay_check test report", "test": true}', timeout=30)
+    check(f"report accepted ({r.status_code})", r.status_code == 200 and isinstance(r.json().get("id"), int))
+    sent = r.json().get("id") if r.ok else None
+    r = requests.post(report, data="not json", timeout=30)
+    check(f"something that isn't a report refused ({r.status_code})", r.status_code == 400)
+    r = requests.post(report, data='{"message": "' + "x" * 310_000 + '"}', timeout=30)
+    check(f"oversized report refused ({r.status_code})", r.status_code == 413)
+    r = requests.get(report, timeout=30)
+    check(f"reports can't be read without the key ({r.status_code})", r.status_code in (403, 404))
+    r = requests.get(report, headers={"X-Admin-Key": "wrong"}, timeout=30)
+    check(f"reports can't be read with a wrong key ({r.status_code})", r.status_code in (403, 404))
+    key_file = Path(__file__).resolve().parent.parent / "local" / "reports-key.txt"
+    key = os.environ.get("RELAY_ADMIN_KEY") or (key_file.read_text().strip() if key_file.exists() else "")
+    if key and sent:
+        admin = {"X-Admin-Key": key}
+        r = requests.get(report, params={"after": sent - 1}, headers=admin, timeout=30)
+        got = r.json().get("reports", []) if r.ok else []
+        check(f"report read back with the key ({r.status_code})", bool(got) and got[0]["id"] == sent
+              and "relay_check test report" in got[0]["data"])
+        r = requests.delete(report, params={"upto": sent}, headers=admin, timeout=30)
+        check(f"read reports deleted ({r.status_code})", r.ok and r.json().get("deleted", 0) >= 1)
+    else:
+        print("(no reports key here: reading reports not checked)")
+
     print(f"\n{sum(results)} of {len(results)} checks passed")
     sys.exit(0 if all(results) else 1)
 

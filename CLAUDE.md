@@ -43,9 +43,10 @@ Read next, as needed:
 - Plain words in everything a user reads.
 
 ## State (December 2026)
-- Phone app **v28**. The version is in `docs/app.js` (`APP_VERSION`) and `docs/index.html` (`app.js?v=`): bump both together, or phones keep the old copy. The app checks GitHub for a newer version each time it opens.
+- Phone app **v29**. The version is in `docs/app.js` (`APP_VERSION`) and `docs/index.html` (`app.js?v=`): bump both together, or phones keep the old copy. The app checks GitHub for a newer version each time it opens.
 - The maintainer uses **two computers with one phone**: a fast desktop with an NVIDIA card makes the audio, and a slow laptop just sends lists (its "Make audio by itself when I close Anki" is off). Both must run the same add-on version.
 - The add-on isn't on AnkiWeb yet. **Test builds** are served from `docs/addon/` (https://ankicardreview.github.io/audio-review/addon/audio_review.ankiaddon, with `latest.json`); an installed test build checks once per Anki start and offers newer ones in its box (`updates.py`). Install it once on each computer (testers too); after that it follows releases. The old private draft release (tag `v0.1.0-test`) isn't needed any more.
+- **Problem reports:** testers use Report a problem (Anki's Tools menu, the phone's More); read them with `python tools/reports.py`. Its key (the relay secret `REPORTS_KEY`) is in `local/reports-key.txt`, never committed: copy it to the other computer by hand.
 - **Small beta:** the tester guide is `help/beta.md`. Windows + iPhone are tested by use; Mac is checked by CI only; Android untested.
 - **One Anki profile per computer:** the add-on config's `profile`. Other profiles do nothing and offer *Use Audio Review in this profile*.
 - Internal names still say car on purpose (package `car_review`, data folder `CarReview`, relay `car-review-relay`, IndexedDB `car-review`, the encryption salt, the ledger key `carReviewApplied`). Renaming them would break existing pairings and installs.
