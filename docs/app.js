@@ -371,7 +371,10 @@
       delete state.learning[card.cid];
       state.done[card.cid] = true;
     }
-    state.grades.push({ cid: card.cid, rating, at: t, ms: Math.min(60000, t - shownAt), day: state.day, list: list.made_at });
+    // ms: from the last time the question started to the answer, capped at a minute. It goes to
+    // Anki as the review's time, the same as before. took: the whole time this card was up,
+    // hearing it again and going back included, for the phone's own estimate only.
+    state.grades.push({ cid: card.cid, rating, at: t, ms: Math.min(60000, t - shownAt), took: tookSince(t), day: state.day, list: list.made_at });
     if (driving && session) session.end = t;
     saveState();
     saveDay();
@@ -758,12 +761,13 @@
     const firstSeen = s.first || {};
     const seen = new Set();
     const decks = new Map(); // deck -> [right, reviews], first answer of the day only
-    let answers = 0, again = 0, right = 0, reviews = 0, ms = 0, active = 0;
+    let answers = 0, again = 0, right = 0, reviews = 0, ms = 0, active = 0, spent = 0, timed = 0;
     for (const x of sessions) {
       ms += Math.max(0, x.end - x.start);
       for (const g of x.grades) {
         answers += 1;
         active += Math.min(60000, g.ms || 0);
+        if (g.took != null) { spent += g.took; timed += 1; } // app 28 on
         if (g.rating === 1) again += 1;
         const first = !seen.has(g.cid);
         seen.add(g.cid);
@@ -780,7 +784,7 @@
         right += g.rating > 1 ? 1 : 0;
       }
     }
-    return { sessions, answers, again, right, reviews, cards: seen.size, ms, active, mins: Math.round(ms / 60000), decks: [...decks] };
+    return { sessions, answers, again, right, reviews, cards: seen.size, ms, active, spent, timed, mins: Math.round(ms / 60000), decks: [...decks] };
   }
   // Keep a day's totals for "Past days" (after every answer, and before a new day replaces them).
   function saveDay(s = state) {
@@ -788,7 +792,7 @@
     const d = dayStats(s);
     if (!d.answers) { delete pastDays[s.day]; } else {
       pastDays[s.day] = { at: d.sessions[0].start, cards: d.cards, answers: d.answers, mins: d.mins, right: d.right, reviews: d.reviews,
-        again: d.again, active: d.active, v: 3 };
+        again: d.again, active: d.active, spent: d.spent, timed: d.timed, v: 4 };
     }
     for (const day of Object.keys(pastDays).map(Number).sort((a, b) => b - a).slice(DAYS_KEPT)) delete pastDays[day];
     try { localStorage.setItem('days', JSON.stringify(pastDays)); } catch { /* only a summary */ }
@@ -800,8 +804,11 @@
   // ---------- How long the rest of today should take ----------
   // From this phone's own history (the last 14 days with answers, plus today so far):
   // - answers per card: how often a card is heard in a day, Again repeats and learning steps included;
-  // - seconds per answer: from the question starting to your answer (listening, thinking, the
-  //   answer clip), so waits between learning steps and pauses don't count;
+  // - seconds per answer: the whole time each card was up, from its question first starting to
+  //   your answer, hearing it again and going back included (`took`, app 28 on). Up to app 27 it
+  //   counted only from the last replay, which made the estimate about twice too fast for someone
+  //   who hears questions again often (measured: 0.6-1.0 replays an answer, 15-21 s an answer
+  //   against ~11 s counted). Waits for learning steps and pauses over 3 minutes don't count;
   // - the Again rate, for cards already started today (each Again brings a card back once more).
   // New cards aren't in Audio Review, so they're not in it either.
   const EST_DAYS = 14;
@@ -811,11 +818,12 @@
       .sort((a, b) => b[0] - a[0]).slice(0, EST_DAYS).map(([, v]) => v);
     const sum = (rows, key) => rows.reduce((n, v) => n + (v[key] || 0), 0);
     const all = [...days, today];
-    const timed = [...days.filter((v) => v.v >= 3 && v.active), ...(today.active ? [today] : [])];
+    const timed = all.filter((v) => v.timed);
     const cards = sum(all, 'cards'), answers = sum(all, 'answers');
-    let secs = timed.length ? sum(timed, 'active') / 1000 / sum(timed, 'answers') : null;
-    // Days from before app 22 kept only session minutes (which include waits): a rough stand-in.
-    if (!secs && answers) secs = Math.min(30, (sum(all, 'mins') * 60) / answers);
+    let secs = timed.length ? sum(timed, 'spent') / 1000 / sum(timed, 'timed') : null;
+    // Days from before app 28: session minutes per answer, which include replays (and the odd
+    // wait), are closer than the old per-answer time, which left replays out.
+    if (!secs && answers) secs = Math.min(60, Math.max(3, (sum(all, 'mins') * 60) / answers));
     const againRows = [...days.filter((v) => v.v >= 3), today];
     const againOf = sum(againRows, 'answers');
     return {
@@ -847,7 +855,7 @@
     const e = estimateLeft(due);
     $('h-est-time').textContent = `about ${duration(e.ms)} of study`;
     $('h-est-why').textContent = e.known
-      ? `≈ ${e.answers} answers with repeats, ${Math.round(e.secs)} s each · from your last ${e.days} day${e.days === 1 ? '' : 's'}`
+      ? `≈ ${e.answers} answers, ${Math.round(e.secs)} s each with replays · from your last ${e.days} day${e.days === 1 ? '' : 's'}`
       : 'A first guess: it learns your pace as you go';
   }
 
@@ -1045,6 +1053,12 @@
   let current = null;   // card being played
   let stage = 'idle';   // question | answer | waiting | done
   let shownAt = 0;
+  // When the card now up first came up (hearing it again doesn't reset it; going back a card or
+  // skipping one carries the time over). The estimate counts from here; Anki's time from shownAt.
+  let cardSince = 0;
+  let carryFrom = null;
+  const TOOK_MAX = 180000; // longer is a pause, not study
+  const tookSince = (t) => Math.max(0, Math.min(TOOK_MAX, t - (cardSince || shownAt || t)));
   let waitTimer = null;
   let playedThisDrive = 0;
   let lastBlock = null; // the furthest deck reached this drive, for the "<deck> done" cue
@@ -1106,6 +1120,8 @@
       current = pick.card;
       stage = 'question';
       shownAt = now();
+      cardSince = carryFrom ?? shownAt;
+      carryFrom = null;
       $('d-deck').textContent = current.deck;
       $('card-text').textContent = $('show-text').checked ? current.question : '';
       setScreen('Question', counts());
@@ -1116,6 +1132,7 @@
       if (done) playClip(done, () => { if (current === card && stage === 'question') playQuestion(card); });
       else playQuestion(current);
     } else if (pick.waitUntil) {
+      carryFrom = null; // waiting for a learning step isn't study
       current = null;
       stage = 'waiting';
       const mins = Math.max(1, Math.round((pick.waitUntil - now()) / 60000));
@@ -1173,9 +1190,9 @@
       backRun = { n, at: t, card: current, undone: null };
       repeatQuestion();
     } else if (n === 2) {
-      const from = current;
+      const from = current, since = cardSince;
       const undone = previousCard();
-      backRun = { n, at: t, card: current, undone: undone && { ...undone, from } };
+      backRun = { n, at: t, card: current, undone: undone && { ...undone, from, since } };
     } else {
       // The third press: put back the answer the second one undid, and skip the card you were on.
       const { undone } = backRun;
@@ -1184,6 +1201,7 @@
         redoUndone(undone);
         playedThisDrive += 1;
         current = undone.from;
+        cardSince = undone.since; // the skipped card's own time, not the one gone back to
         stage = 'question';
       }
       skipCurrent();
@@ -1208,6 +1226,9 @@
     current = card;
     stage = 'question';
     shownAt = now();
+    // The undone answer's time, and the time since, both go to this card's next answer.
+    const was = undone.grades[0];
+    cardSince = was && was.took != null ? was.at - was.took : shownAt;
     $('d-deck').textContent = current.deck;
     $('card-text').textContent = $('show-text').checked ? current.question : '';
     setScreen('Back one card · ⏭ answer', counts());
@@ -1218,6 +1239,7 @@
   function skipCurrent() {
     if (stage !== 'question' || !current) return;
     skip(current);
+    carryFrom = cardSince || null; // a skipped card's time counts toward the next answer
     goNext();
   }
 
@@ -1248,6 +1270,7 @@
     refreshList(); // the app may have stayed open past Anki's rollover
     driving = true;
     driveStartedAt = now();
+    carryFrom = null;
     session = { start: driveStartedAt, end: driveStartedAt, buttons: 0, screen: 0, keys: 0 };
     state.sessions = state.sessions || [];
     state.sessions.push(session);
