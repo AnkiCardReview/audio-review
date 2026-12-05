@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
-  "build": 1796497034,
+  "build": 1796497708,
   "file": "audio_review.ankiaddon",
-  "size": 209464,
-  "sha256": "3938fc46729248a2974dc091b1aedcb7e1c49ede1b31687205a7d25fcca1bda4",
+  "size": 210607,
+  "sha256": "2d9d713a2149085827e787d16fe92509a3196a4f40fcf6be8b57390481058626",
   "min_point_version": 241100,
-  "source": "b805635b188c063a0c26b415da3a11dd147e6a3eb6f51350a1a279d07878244e",
-  "notes": "Simpler setup: three steps, and the voice downloads by itself. Hard and Easy from a remote."
+  "source": "abc9cc328135124e9d0c9ea270516a5ce582f968de541d1569e5fb0e2b0aa9a2",
+  "notes": "Simpler setup: three steps, and the voice downloads by itself. Hard and Easy from a remote. Clearer pronunciation of acronyms and mnemonics."
 }

@@ -15,7 +15,7 @@ Download [audio_review.ankiaddon](https://ankicardreview.github.io/audio-review/
 
 The setup window opens by itself. While you go through it, the voice downloads in the background (about 340 MB, once); the bar at the bottom shows how far it is.
 
-1. **Choose decks.** Tick the decks to hear. Decks with cards due are already ticked. Drag them in **Play order** to choose which plays first.
+1. **Choose decks.** Tick the decks to hear. Decks with cards due are already ticked. Drag them in **Play order** to choose which plays first. Only cards you've already seen are played: learn new cards in Anki first (see [Why not new cards?](troubleshooting.md#why-arent-new-cards-played)).
 2. **Connect your phone.** Point the phone's **Camera** at the QR code and tap the link. Then add Audio Review to your Home Screen (iPhone: Share **□↑** ▸ *Add to Home Screen*; Android: **⋮** ▸ *Add to Home screen*) and open it from there.
 3. **Done.** A checklist shows what's ready. When the voice is ready, press **Make today's audio now** (ideally plugged in). Cards reach the phone in batches, so you don't have to wait for the end.
 

@@ -65,6 +65,9 @@ Audio is made on your computer, and only while it's plugged in. The first time, 
 - Check the decks: **Tools ▸ Audio Review ▸ Settings ▸ Decks**.
 - The phone only plays cards due **today** (Anki's day starts at its "next day starts at" hour, usually 4 am).
 
+### Why aren't new cards played?
+On purpose. A new card is best met on the screen, where you can read it properly: the voice sometimes says a word wrong (an unusual drug name, an abbreviation), and that's easy to spot on a card you know but could teach you the wrong thing on one you don't. So learn new cards in Anki as usual; from their first review they join your audio reviews. If a word keeps coming out wrong, please [tell us](https://github.com/AnkiCardReview/audio-review/issues) which one.
+
 ### Voice setup failed
 The voice downloads by itself the first time the setup window opens. If it stopped:
 - Check your internet connection and press **Try again** (at the bottom of the setup window, or in Settings ▸ Voice). It continues where it stopped.

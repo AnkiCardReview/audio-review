@@ -175,8 +175,9 @@ WORDS = {
     "vs.": "versus", "e.g.": "for example", "e.g.,": "for example,", "i.e.": "that is",
     "i.e.,": "that is,", "approx.": "approximately", "AKA": "also known as", "aka": "also known as",
     "MCC": "most common cause", "DOC": "drug of choice", "MOA": "mechanism of action",
-    "FiO2": "F I O 2", "PaO2": "P A O 2", "PaCO2": "P A C O 2", "SpO2": "S P O 2",
-    "CO2": "C O 2", "O2": "oxygen", "H2O": "water", "HbA1c": "hemoglobin A 1 C",
+    # In capitals the voice says the letters; "P A O 2" made it say "P uh O two".
+    "FiO2": "FIO2", "PaO2": "PAO2", "PaCO2": "PACO2", "SpO2": "SPO2",
+    "CO2": "C O 2", "O2": "oxygen", "H2O": "water", "HbA1c": "hemoglobin A1C",
 }
 
 UNITS = [
@@ -208,6 +209,32 @@ SYMBOLS = [
     ("α", "alpha"), ("β", "beta"), ("γ", "gamma"), ("δ", "delta"), ("κ", "kappa"), ("λ", "lambda"),
     ("μ", "mu"), ("µ", "mu"),
 ]
+
+
+# The voice's pronunciation rules (misaki) read some acronyms as words, or split mixed-case ones
+# into pieces. Found with tools/pronunciation_check.py on real cards; each fix below was
+# checked against misaki's output. Dots make it say the letters: "C.O.P.D" not "copt".
+SPELL_OUT = re.compile(r"\b(COPD|MI|ALT|ALP|AMS|BUN|ALL|PAN|GAS|CO|ADP|MAO|LAD|ABO|TEE|ADA|PAS|ROM|LAP|AL|PO)\b"
+                       r"|\b(MEN)(?=\s*\d)")  # MEN 1, MEN2A; "MEN" alone may be the word
+# "IgA" was "ig A", "PaO2" "pa O two": in capitals the letters are said one by one.
+MIXED_CASE = re.compile(r"\b(?:Ig[ADEGM]|(?:Pa|Sa|Sp|Fi|Pv|Sv)C?O2)\b")
+# "VIPoma" was "V I poma".
+CAPS_OMA = re.compile(r"\b([A-Z])([A-Z]+)(omas?)\b")
+# A 2 between letters was read as "to": "H2O" was "H to O", "T2DM" "T to DM".
+TWO_IN_WORD = re.compile(r"(?<=[A-Za-z])2(?=[A-Za-z])")
+# A capital A mid-sentence before a word was read as the article: "vitamin uh deficiency".
+LETTER_A = re.compile(r"(?<=[A-Za-z0-9] )A(?= [a-z])")
+
+
+def _say_letters(t: str, changes: set[str]) -> str:
+    new = TWO_IN_WORD.sub(" 2 ", t)
+    new = SPELL_OUT.sub(lambda m: ".".join(m.group(1)) if m.group(1) else ".".join(m.group(2)) + " ", new)
+    new = MIXED_CASE.sub(lambda m: m.group(0).upper(), new)
+    new = CAPS_OMA.sub(lambda m: m.group(1) + m.group(2).lower() + m.group(3), new)
+    new = LETTER_A.sub("A.", new)
+    if new != t:
+        changes.add("acronyms")
+    return new
 
 
 def _strip_tags(h: str) -> str:
@@ -257,6 +284,14 @@ def speakable(h: str, changes: set[str] | None = None) -> str:
     t = re.sub(r"<sub>\s*(.*?)\s*</sub>", r"\1", t, flags=re.S | re.I)
     # Line breaks and block ends become sentence pauses.
     t = re.sub(r"(?i)<br\s*/?>|</?div[^>]*>|</?p[^>]*>|</li>|<li[^>]*>", " ; ", t)
+    # Formatting inside a word stays inside it: a mnemonic's "<b>B</b>ad" is "Bad", not "B ad".
+    # Between a number and a word it's still a space: "50,000/mm3</b>should".
+    inline = r"(?:</?(?:b|i|u|em|strong|span|font|mark|s|strike)\b[^>]*>)+"
+    # A mnemonic's capital in the middle of a word ("Exuda<b>T</b>es") made the voice split it.
+    t = re.sub(rf"(?<=[a-z])({inline})([A-Z])({inline})(?=[a-z])",
+               lambda m: m.group(1) + m.group(2).lower() + m.group(3), t)
+    t = re.sub(rf"(?i)(?<=\d){inline}(?=[A-Za-z])", " ", t)
+    t = re.sub(rf"(?i){inline}", "", t)
     t = _strip_tags(t)
     t = html.unescape(t).replace("\xa0", " ")
 
@@ -264,6 +299,14 @@ def speakable(h: str, changes: set[str] | None = None) -> str:
         if re.search(rf"(?<![A-Za-z0-9]){re.escape(ion)}(?![A-Za-z0-9])", t):
             changes.add("ions")
             t = re.sub(rf"(?<![A-Za-z0-9]){re.escape(ion)}(?![A-Za-z0-9])", name, t)
+    # "mm3" was "m three"; after a slash it's "per cubic millimeter".
+    if re.search(r"(?<![A-Za-z])mm3\b|\bmOsm\b", t):
+        changes.add("units")
+        t = re.sub(r"\s*/\s*mm3\b", " per cubic millimeter", t)
+        t = re.sub(r"(?<![A-Za-z])mm3\b", " cubic millimeters", t)
+        t = re.sub(r"\bmOsm\s*/\s*kg\b", "milliosmoles per kilogram", t)
+        t = re.sub(r"\bmOsm\s*/\s*L\b", "milliosmoles per liter", t)
+        t = re.sub(r"\bmOsm\b", "milliosmoles", t)
     for unit, name in UNITS:
         pattern = rf"(?<=\d)\s*(?:{unit})\b|(?<![A-Za-z/])(?:{unit})\b"
         if re.search(pattern, t):
@@ -300,6 +343,7 @@ def speakable(h: str, changes: set[str] | None = None) -> str:
     t = t.replace("/", " per ")
 
     t = _drop_repeated_abbreviation(t, changes)
+    t = _say_letters(t, changes)
     # Parentheses become short pauses.
     t = re.sub(r"\s*\(\s*", ", ", t)
     t = re.sub(r"\s*\)\s*", ", ", t)

@@ -72,4 +72,6 @@
   - Setup in three steps (decks, phone, done); the voice downloads by itself meanwhile, with Stop in the window and in Anki's box.
   - Shorter Anki box and phone first screen; "Pair phone" is now "Connect phone".
   - Phone v28: **Remote ▸ Set up my remote** asks for each action in turn, with skips. Hard and Easy from a remote (the add-on now applies ratings 2 and 4).
+  - Pronunciation: mnemonic letters in bold no longer split words, and acronyms the voice said wrong are spelled out (`tools/pronunciation_check.py`). 501 of 5,802 cards in a real collection got new audio.
+  - New cards stay off, now explained in setup and the FAQ: a word said wrong is easy to spot on a card you know.
   - Help rewritten: a short README, a one-page Getting started, the FAQ. It had said about 10 s of voice a card on a typical laptop; measured, it's about 4 s on the slow laptop (2 clips at 1.8 s).

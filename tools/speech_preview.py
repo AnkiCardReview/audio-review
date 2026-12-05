@@ -33,6 +33,8 @@ def read_cards(profile: str, deck_names: list[str], days_ahead: int):
             if (source.parent / (source.name + suffix)).exists():
                 shutil.copy2(source.parent / (source.name + suffix), Path(tmp) / ("c.anki2" + suffix))
         db = sqlite3.connect(f"file:{Path(tmp) / 'c.anki2'}?mode=ro", uri=True)
+        # Anki's own collation: newer SQLite won't read the fields table without it.
+        db.create_collation("unicase", lambda x, y: (x.casefold() > y.casefold()) - (x.casefold() < y.casefold()))
         try:
             crt = db.execute("select crt from col").fetchone()[0]
             today = int((time.time() - crt) // 86400)

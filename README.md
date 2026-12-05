@@ -20,7 +20,8 @@ Full walk-through: **[Getting started](help/setup.md)** (about 5 minutes).
 > **In the car:** tap Start *before* you drive, then use only the steering-wheel buttons. See the [terms of use](TERMS.md).
 
 ## What it can and can't do
-- **Cloze cards only** for now; other cards stay due in Anki as normal. New cards start in Anki, then join your audio reviews.
+- **Cloze cards only** for now; other cards stay due in Anki as normal.
+- **Reviews, not new cards.** Learn new cards in Anki, where you can read them; after that they join your audio reviews. The voice sometimes says a word wrong, which is easy to spot once you know the card.
 - **Again, Good, and Hard and Easy** if you set up buttons for them.
 - **English voice** (Kokoro "Heart"), made on your own computer while it's plugged in. Each card's audio is made once and kept.
 - **More than one computer** can send to the same phone.

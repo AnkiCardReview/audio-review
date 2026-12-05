@@ -284,7 +284,9 @@ class SettingsDialog(QDialog):
         else:
             layout.addWidget(heading("Decks"))
         layout.addWidget(text("Subdecks come along. They play one deck at a time, in <b>Play order</b> (drag to "
-                              "change it). Only cloze cards are read."))
+                              "change it). Only cloze cards are read, and only ones you've already seen: learn new "
+                              "cards in Anki first, where you can read them. The voice sometimes says a word wrong, "
+                              "which is easy to spot once you know the card."))
         row = QHBoxLayout()
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Deck", "Due today"])

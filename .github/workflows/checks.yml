@@ -65,6 +65,10 @@ jobs:
           python tools/wizard_check.py --shots results/settings-window
           python tools/addon_check.py
 
+      - name: Speech rules
+        if: always()
+        run: python tools/speech_check.py
+
       - name: Keep the results
         if: always()
         uses: actions/upload-artifact@v5
