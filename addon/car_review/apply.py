@@ -77,6 +77,16 @@ def _ledger(col: Collection) -> dict:
     return col.get_config(LEDGER_KEY, {}) or {}
 
 
+def from_another_collection(col: Collection, grade_file: dict) -> bool:
+    """True when none of a phone answer file's cards are in this collection: answers to a list
+    that another Anki profile (or someone else's computer) sent. They're left alone, never applied
+    or deleted from here, and the relay removes them after 3 days."""
+    cids = {int(g["cid"]) for g in grade_file.get("grades", []) if "cid" in g}
+    if not cids:
+        return False
+    return not col.db.scalar(f"select count() from cards where id in ({','.join(map(str, cids))})")
+
+
 def plan_grades(col: Collection, grade_files: list[dict]) -> Plan:
     """Work out what applying these grade files would do, without changing anything."""
     today = col.sched.today
@@ -90,7 +100,10 @@ def plan_grades(col: Collection, grade_files: list[dict]) -> Plan:
                 continue  # already applied, on this or another computer
             if g.get("rating") == 0:
                 nid = col.db.scalar("select nid from cards where id = ?", g["cid"])
-                if nid and nid not in plan.skip_tags:
+                if not nid:
+                    plan.skipped["card deleted"] += 1
+                    continue
+                if nid not in plan.skip_tags:
                     plan.skip_tags.append(nid)
                 plan.skip_grades.append(g)
                 continue

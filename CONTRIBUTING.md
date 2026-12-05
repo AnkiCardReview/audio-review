@@ -63,7 +63,7 @@ Kokoro reaches 15–80× real time on M-series Macs with Apple's Neural Engine/G
 2. Feed it misaki phonemes, as the ONNX engine does, so clips stay identical in pronunciation and the cache stays valid.
 3. In `voice_setup.py`, install the extra package and model only on Apple Silicon, and fall back to the ONNX engine if its `voice-check` fails.
 4. Measure on a real M-series Mac before making it the default.
-The current ONNX engine already works on Macs (CPU), so this is a speed-up, not a requirement. macOS support as a whole (uv tarball, `pmset`, `caffeinate`, the Tk window) hasn't been tested on a real Mac yet.
+The current ONNX engine already works on Macs (CPU), so this is a speed-up, not a requirement. GitHub Actions runs voice setup, making audio, the next day's list and two computers on an Apple-silicon Mac for every push (`tools/platform_check.py`, `.github/workflows/checks.yml`), but `pmset`, `caffeinate`, the Tk progress window and Anki's own Mac window haven't been used on a real Mac yet.
 
 ## The relay
 `relay/` is a Cloudflare Worker with a D1 database, on the free plan with **no payment method**, so going over a limit fails safely instead of costing money. Deploy with `npx wrangler deploy` from `relay/` (the maintainer's account). Self-hosting: create your own D1 database, put its id in `wrangler.toml`, deploy, and change `RELAY` in `addon/car_review/common.py` and `docs/app.js` (and `APP_URL` if you host the page yourself).
@@ -72,7 +72,8 @@ The current ONNX engine already works on Macs (CPU), so this is a speed-up, not 
 1. Run the checks above.
 2. `python tools/package_addon.py` builds `dist/audio_review.ankiaddon` (no caches, no `meta.json`, with a manifest).
 3. Test it: Tools ▸ Add-ons ▸ Install from file, in a fresh Anki profile.
-4. Publishing on AnkiWeb (listing text in `ankiweb/listing.md`) and GitHub Releases is done by the project owner, by hand.
+4. **Test builds** (until it's on AnkiWeb): `python tools/package_addon.py --release --notes "what's new"` also writes the file and `latest.json` to `docs/addon/`. Once that's pushed, installed test builds offer the update in Anki's Audio Review box (`updates.py`). The checks on GitHub warn when the add-on changed without a new test build.
+5. Publishing on AnkiWeb (listing text in `ankiweb/listing.md`) is done by the project owner, by hand.
 
 ## Rules for contributions
 - **Never commit card content, collections, keys, pairing links or anything from `~/CarReview`.** Previews go in `local/` (git-ignored).

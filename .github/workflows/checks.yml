@@ -1,0 +1,76 @@
+# Audio Review on a Mac and on Windows, from nothing, for every push to main (and by hand from
+# the Actions tab). Made-up cards only; nothing from anyone's collection, no secrets.
+# What each step checks: tools/platform_check.py and dev/testing.md.
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  computer:
+    name: Add-on on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Mac (Apple silicon)
+            os: macos-latest
+          - name: Windows
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Is the testers' build current?
+        run: |
+          python tools/package_addon.py --check || echo "::warning::The add-on changed since the last test build, so testers keep the old version. Run: python tools/package_addon.py --release, then commit docs/addon/."
+
+      - name: Voice setup, making audio, the next day's list, two computers on a local relay
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          python -m pip install --quiet requests
+          cd relay
+          npm ci --no-audit --no-fund
+          node node_modules/wrangler/bin/wrangler.js d1 execute car-review-relay --local --file schema.sql > ../relay.log 2>&1
+          nohup node node_modules/wrangler/bin/wrangler.js dev --local --port 8787 --ip 127.0.0.1 >> ../relay.log 2>&1 &
+          cd ..
+          for i in $(seq 90); do curl -s -o /dev/null http://127.0.0.1:8787/v1/ && break; sleep 2; done
+          python tools/platform_check.py --out results --relay http://127.0.0.1:8787/v1
+
+      - name: Settings window, one profile, updates (stand-in Anki, off-screen)
+        if: always()
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python -m pip install --quiet "aqt[qt6]==26.9.4" "anki==26.9.4"
+          python tools/wizard_check.py --shots results/settings-window
+          python tools/addon_check.py
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.os }}
+          path: |
+            results/
+            relay.log
+          if-no-files-found: ignore

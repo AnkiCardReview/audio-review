@@ -5,17 +5,28 @@ Test against throwaway data: a temp `CAR_REVIEW_HOME`, a local relay, a temp cop
 ## Tools in `tools/`
 | Command | What it checks |
 |---|---|
+| `python tools/platform_check.py [--relay URL] [--out folder]` | Everything a new user's computer does, from nothing, in a throwaway `CAR_REVIEW_HOME`: voice setup as Settings runs it (timed), loading the voice and 10 clips (s/clip), the next day's list from a made-up collection (24 cloze cards in "Medicine"; the helper swaps an older Anki engine for the one in `morning.json`), and with `--relay` the two-computer check. Writes `results.md`/`.json`, the logs and a sample clip. GitHub Actions runs it on a Mac and on Windows for every push (below). Needs only Python with `requests`. |
 | `python tools/wizard_check.py --shots <folder>` | The settings window, off-screen with a throwaway collection: every page, the real Save/Finish buttons, settings-only mode. Saves screenshots (the guide's `help/images/wizard-*.png` come from here). Needs the stand-in Anki below and `QT_QPA_PLATFORM=offscreen`. |
+| `python tools/addon_check.py` | The add-on's own logic in a stand-in Anki (off-screen, throwaway everything): one profile per computer (migration from `morning.json`, nothing sent or checked in another profile, *Use Audio Review in this profile*), answers from another collection left alone, and updating a test build end to end from a local "website" with Anki's real installer (settings kept, a mismatched file refused, no update while a job runs). Same Python as `wizard_check.py`. |
 | `python tools/two_computers_check.py` | Two pretend computers sharing one phone against a local relay: joining with a code, newest list wins, no re-voicing, answers claimed once. Fake cards and audio. |
 | `python tools/relay_check.py` | The relay's API (21 checks). Production by default; `RELAY_URL=http://127.0.0.1:8787/v1` for a local relay. Run it after every relay deploy. |
-| `python tools/package_addon.py` | Builds `dist/audio_review.ankiaddon` (without `meta.json`). |
+| `python tools/package_addon.py [--release [--notes "…"] \| --check]` | Builds `dist/audio_review.ankiaddon` (without `meta.json`). `--release` makes a test build (with `build.json`) and writes it and `latest.json` to `docs/addon/`, which testers' add-ons update from once pushed. `--check` exits 1 if the add-on source changed since the last test build. |
+| `python tools/install_addon.py` | Unpacks the built file into this computer's Anki (`addons21/car_review`), keeping `meta.json`. A test build brings `build.json`, so this computer then follows test builds too; a plain build doesn't. |
+| `python tools/pack_check.py --profile "P" --decks "A"` | The list against Anki's own study queue, on a temp copy of a collection: buried siblings, limits, order, no new cards, no two cards of a note on one day. |
+| `python tools/apply_check.py --profile "P" --decks "A"` | Applying made-up phone answers to real due cards on a temp copy: Good, Again, relearning, skips, reviewed elsewhere, an earlier day, the ledger, Undo. |
+| `python tools/make_pack.py --profile "P" --decks "A" [--limit 3]` | Builds a list from a temp copy and saves it for the helper to send (what Send to phone does inside Anki). |
+| `tools/collection_copy.py` | `with collection_copy("P") as col:` opens a temp copy of a profile's collection with Anki's engine (used by the tools above). |
+| `python tools/timing_report.py [FILE]` | Where a session's time went, from the clip timings the phone uploads (`~/CarReview/timing`). |
+| `python tools/benchmark_voice.py --profile "P" --decks "A" --cards 30` | The voice's speed on real cards (nothing saved). Run with the helper's Python. |
+| `python tools/make_samples.py`, `python tools/make_sounds.py` | The voice samples in `docs/samples/` and the Good/Again sounds in `docs/sounds/`. Run with the helper's Python. |
 | `python tools/speech_preview.py --profile "P" --decks "A"` | What the voice would say for real cards. Writes to `local/` (git-ignored). |
 
 ## Stand-in Anki (for the settings window and Anki's main screen)
 ```
 python -m venv %TEMP%\crq
-%TEMP%\crq\Scripts\python -m pip install "aqt[qt6]==26.9.3" "anki==26.9.3"
+%TEMP%\crq\Scripts\python -m pip install "aqt[qt6]==26.9.4" "anki==26.9.4"
 ```
+Use the same version as the Anki you run (Help ▸ About). `aqt[qt6]` brings PyQt6 and its web engine (about 250 MB).
 - To run a full Anki off-screen with a throwaway base folder: set `ANKI_SINGLE_INSTANCE_KEY` to something unique, or it hands over to the real Anki if that's open.
 - Skip the first-run language dialog by replacing `aqt.profiles.ProfileManager.setDefaultLang`.
 - Screenshots of web views need `QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu` and `QT_OPENGL=software`.
@@ -37,6 +48,18 @@ Then point the helper at it with `CAR_REVIEW_RELAY=http://127.0.0.1:8787/v1` and
 - Edit `docs/` files with the editor tools, not Windows PowerShell 5.1's `Get-Content`/`Set-Content`: those read UTF-8 as Windows-1252 and garble ⏮ ▸ and emoji.
 - Mute first: `HTMLMediaElement.prototype.play` patched to set `muted = true`.
 - After a push, check the live version: `curl -s https://ankicardreview.github.io/audio-review/app.js | grep APP_VERSION` (usually 1–2 minutes).
+
+## On a Mac and on Windows: GitHub Actions
+`.github/workflows/checks.yml` runs on every push to main, on pull requests, and by hand (Actions ▸ Checks ▸ Run workflow), on `macos-latest` (Apple silicon) and `windows-latest`:
+1. `package_addon.py --check`: a warning (not a failure) if the add-on changed since the last test build.
+2. A local relay (wrangler), then `platform_check.py --relay`: voice setup, audio, the next day's list, two computers.
+3. `wizard_check.py` and `addon_check.py` off-screen with `aqt[qt6]` from PyPI: the settings window (with screenshots), one profile, updates.
+
+Each run's summary page shows the results table (with timings); the logs, screenshots and a sample clip are under the run's **Artifacts**. Made-up cards only, no secrets. Nobody has used it on a real Mac day to day yet: CI covers setup and the helper, not Anki's own Mac window or a phone.
+
+## Profiles and updates (in Anki)
+- **One profile:** with the stand-in Anki, two profiles in a throwaway base folder. Open the second: the box says Audio Review works in the other profile, and nothing sends on open or close. *Use Audio Review in this profile* moves it. Phone answers whose cards are all missing from a collection are never applied or deleted there (`apply.from_another_collection`).
+- **Updates:** build a test build into a temp folder, serve a `latest.json` with a higher `build`, and point `updates.SITE` at it; or test `updates.newer`/`updates.download` directly. `mw.addonManager.install` keeps `meta.json`'s config.
 
 ## The helper
 - Run commands with the helper's Python from `addon/`: `CAR_REVIEW_HOME=<temp> ~/CarReview/venv/Scripts/python -m car_review.helper <command>`.

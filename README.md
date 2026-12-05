@@ -10,7 +10,7 @@ Free and open source. No account, no app store, no subscription. Works with Anki
 
 ## Quick start (about 10 minutes)
 
-1. **Install the add-on.** In Anki, go to **Tools ▸ Add-ons ▸ Get Add-ons…**, paste the add-on code *(coming soon)* and restart Anki. Until the AnkiWeb listing is up, use the `.ankiaddon` file instead: see the [setup guide](help/setup.md#1-install-the-add-on).
+1. **Install the add-on.** In Anki, go to **Tools ▸ Add-ons ▸ Get Add-ons…**, paste the add-on code *(coming soon)* and restart Anki. Until the AnkiWeb listing is up, install the test build instead: see the [guide for early testers](help/beta.md).
 2. **Follow the setup window.** It opens by itself after the restart. Tick the decks you want to hear and leave the options as they are.
 3. **Set up the voice.** Press **Set up the voice**. It's a one-time download of about 340 MB, and nothing is installed system-wide. You can carry on with the next step while it downloads.
 4. **Scan the QR code** with your phone's camera. Then add Audio Review to your Home Screen (iPhone: Share ▸ *Add to Home Screen*; Android: ⋮ ▸ *Add to Home screen*) and open it from there.
@@ -25,6 +25,7 @@ Free and open source. No account, no app store, no subscription. Works with Anki
 > **In the car, safety first.** Set everything up and tap Start *before* you drive. While driving, use only the steering-wheel buttons, and never look at or touch the phone. See the [terms of use](TERMS.md).
 
 ## Learn more
+- [For early testers](help/beta.md): what you need (no Python to install), updates, and what to send when something's off
 - [Setup guide](help/setup.md): every step in detail, with what you should see
 - [How it works](help/how-it-works.md): privacy, and why your scheduling stays safe, in plain words
 - [Troubleshooting and FAQ](help/troubleshooting.md): buttons not working, Spotify taking over, no audio yet, lost phone and more

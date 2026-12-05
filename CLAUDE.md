@@ -22,13 +22,13 @@ Read next, as needed:
 3. Paths differ per computer: use `%USERPROFILE%` (Windows) or `~`, never a fixed user name.
 
 ## Working rules (from the maintainer)
-- **Ask before pushing to GitHub.** A push makes the phone app live for real users. "Push" means everything discussed so far: implement it all, then push. Commit locally whenever a piece of work is done.
+- **Ask before pushing to GitHub.** A push makes the phone app live for real users, offers a new test build of the add-on to testers (if `docs/addon/` changed), and runs the Mac and Windows checks (`.github/workflows/checks.yml`; results on the run's summary page). "Push" means everything discussed so far: implement it all, then push. Commit locally whenever a piece of work is done.
 - **Relay deploys are done by the maintainer**, not Claude. Hand them the command: `cd relay` then `node node_modules/wrangler/bin/wrangler.js deploy`, then run `tools/relay_check.py`.
 - **Never commit card content, collections, keys, pairing codes or anything from `~/CarReview`.** Previews from real cards go in `local/` (git-ignored). Delete test data containing card text when done.
 - **Mute audio in browser tests** (patch `HTMLMediaElement.prototype.play` to set `muted` first). Clips once played aloud overnight.
 - **Never touch the real Anki collection**: work on a temp copy (`collection.anki2` + `-wal`).
 - **Ask before installing system software, creating accounts or publishing** (AnkiWeb, public releases). A private draft release on GitHub carries test builds for the maintainer's other computer.
-- After changing the add-on, install it into Anki's add-on folder (`%APPDATA%\Anki2\addons21\car_review`; never overwrite `meta.json`, which holds the user's settings) and say Anki needs a restart for in-Anki code.
+- After changing the add-on: `python tools/package_addon.py --release --notes "…"` (a test build in `docs/addon/`: once pushed, testers' add-ons offer it as an update), then `python tools/install_addon.py` (installs it into `%APPDATA%\Anki2\addons21\car_review`, keeping `meta.json`, which holds the user's settings), and say Anki needs a restart for in-Anki code. A push with add-on changes but no new test build leaves testers on the old one (CI warns).
 - **Keep these notes current in the same commit** as the change they describe.
 - **Commit as `Audio Review <noreply@audio-review.invalid>`** (set once per clone: `git config user.name "Audio Review"` and `git config user.email noreply@audio-review.invalid`). Add **no `Co-Authored-By` or other attribution lines** to commit messages or PRs. History was rewritten on 2026-12-03 to remove personal details and attribution; never force-push old history back.
 - **Nothing personal in the repo** (it's public): no names, emails, computer names, home paths, deck names, study details, car model, or Claude session details. Use made-up examples (decks "Medicine", "Pharmacology").
@@ -45,5 +45,7 @@ Read next, as needed:
 ## State (December 2026)
 - Phone app **v27**. The version is in `docs/app.js` (`APP_VERSION`) and `docs/index.html` (`app.js?v=`): bump both together, or phones keep the old copy. The app checks GitHub for a newer version each time it opens.
 - The maintainer uses **two computers with one phone**: a fast desktop with an NVIDIA card makes the audio, and a slow laptop just sends lists (its "Make audio by itself when I close Anki" is off). Both must run the same add-on version.
-- The add-on isn't on AnkiWeb yet: it's installed from `dist/audio_review.ankiaddon` (`python tools/package_addon.py`), carried by a **private draft release**. Refresh it after add-on changes with `gh release upload v0.1.0-test dist/audio_review.ankiaddon --clobber -R AnkiCardReview/audio-review` (the draft "Test build 0.1.0"; a draft is found by its tag name).
+- The add-on isn't on AnkiWeb yet. **Test builds** are served from `docs/addon/` (https://ankicardreview.github.io/audio-review/addon/audio_review.ankiaddon, with `latest.json`); an installed test build checks once per Anki start and offers newer ones in its box (`updates.py`). Install it once on each computer (testers too); after that it follows releases. The old private draft release (tag `v0.1.0-test`) isn't needed any more.
+- **Small beta:** the tester guide is `help/beta.md`. Windows + iPhone are tested by use; Mac is checked by CI only; Android untested.
+- **One Anki profile per computer:** the add-on config's `profile`. Other profiles do nothing and offer *Use Audio Review in this profile*.
 - Internal names still say car on purpose (package `car_review`, data folder `CarReview`, relay `car-review-relay`, IndexedDB `car-review`, the encryption salt, the ledger key `carReviewApplied`). Renaming them would break existing pairings and installs.

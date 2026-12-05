@@ -32,8 +32,8 @@ from aqt.operations import CollectionOp, QueryOp
 from aqt.qt import QAction, QCheckBox, QDialog, QDialogButtonBox, QLabel, QMenu, QMessageBox, QScrollArea, QTimer, QVBoxLayout
 from aqt.utils import askUser, openLink, showInfo, showText, showWarning, tooltip
 
-from . import main_bar, voice_setup
-from .apply import Plan, apply_plan, plan_grades
+from . import main_bar, updates, voice_setup
+from .apply import Plan, apply_plan, from_another_collection, plan_grades
 from .builder import build_pack
 from .common import CACHE, HOME, INBOX, PACK, STATUS, voice_speed
 from .power import on_charger
@@ -44,6 +44,58 @@ ADDON_DIR = Path(__file__).resolve().parent
 
 def setting(key: str):
     return (mw.addonManager.getConfig(__name__) or {}).get(key, DEFAULTS[key])
+
+
+# ---------- One Anki profile ----------
+# The settings and the phone pairing belong to the computer, not to an Anki profile. With several
+# profiles (two people sharing a computer, or two collections) Audio Review works in one only:
+# otherwise one profile's list would replace the other's on the phone, and phone answers could be
+# applied to the wrong collection. Other profiles don't send, check the phone or apply anything.
+
+def audio_profile() -> str:
+    return str(setting("profile") or "")
+
+
+def in_audio_profile() -> bool:
+    """True in the profile Audio Review works in (and before it has one)."""
+    return not audio_profile() or (mw.pm is not None and mw.pm.name == audio_profile())
+
+
+def claim_profile_if_unset() -> None:
+    """The first time a profile opens: the profile that last sent a list (installs from before
+    this setting), or else this one."""
+    if audio_profile():
+        return
+    try:
+        earlier = json.loads((HOME / "morning.json").read_text()).get("profile") or ""
+    except (OSError, ValueError):
+        earlier = ""
+    config = mw.addonManager.getConfig(__name__) or {}
+    config["profile"] = earlier or mw.pm.name
+    mw.addonManager.writeConfig(__name__, config)
+
+
+def use_in_this_profile() -> None:
+    """Move Audio Review to the profile that's open (the box's button, or after asking)."""
+    old, new = audio_profile(), mw.pm.name
+    if not askUser(f"Audio Review works in the Anki profile “{old}” on this computer. Use it in “{new}” instead?\n\n"
+                   f"Your phone then gets this profile's cards, and “{old}” stops sending. Phone answers that "
+                   f"aren't applied in “{old}” yet stay on the relay for 3 days: to keep them, open “{old}” "
+                   "and apply them first.\n\nNext, choose this profile's decks."):
+        return
+    config = mw.addonManager.getConfig(__name__) or {}
+    config["profile"] = new
+    mw.addonManager.writeConfig(__name__, config)
+    main_bar.redraw()
+    open_settings("Decks")
+
+
+def other_profile() -> bool:
+    """True, after offering to move it here, when Audio Review works in another profile."""
+    if in_audio_profile():
+        return False
+    use_in_this_profile()
+    return not in_audio_profile()
 
 
 # ---------- Running the helper ----------
@@ -155,7 +207,10 @@ def build(col) -> dict:
 
 
 def need_setup() -> bool:
-    """True (after offering the settings window) while decks or the voice are still missing."""
+    """True (after offering the settings window) while decks or the voice are still missing, or
+    when Audio Review works in another profile."""
+    if other_profile():
+        return True
     if not setting("decks"):
         if askUser("Choose which decks to hear as audio first. Open Audio Review settings?"):
             open_settings("Decks")
@@ -283,7 +338,7 @@ def on_close() -> None:
     """Send the list when Anki closes. Never blocks closing for more than the few seconds the
     list takes to build, and never raises."""
     try:
-        if not setting("decks") or not mw.col or not helper_python().exists():
+        if not in_audio_profile() or not setting("decks") or not mw.col or not helper_python().exists():
             return
         pack = build(mw.col)
         start_send(pack, voice=bool(setting("auto_voice")) and on_charger(), window=True)
@@ -298,6 +353,11 @@ _startup_pending = False
 
 def on_profile_open() -> None:
     global _startup_pending
+    _startup_pending = False
+    claim_profile_if_unset()
+    QTimer.singleShot(10_000, check_for_updates)  # once per Anki start, in any profile
+    if not in_audio_profile():
+        return  # Audio Review's box offers to move it here
     config = mw.addonManager.getConfig(__name__) or {}
     if not config.get("decks") and not config.get("setup_done"):
         # First run: open the setup wizard once Anki has settled. Only once; after that it's in
@@ -341,7 +401,8 @@ def keep_in_step_soon(delay_ms: int = 5_000) -> None:
 
 def keep_in_step() -> None:
     global _busy
-    if _busy or _startup_pending or not mw.col or not setting("decks") or not helper_python().exists():
+    if (_busy or _startup_pending or not in_audio_profile() or not mw.col or not setting("decks")
+            or not helper_python().exists()):
         return
     if mw.state == "review":  # never change cards under you while you review
         keep_in_step_soon(120_000)
@@ -359,7 +420,7 @@ def keep_in_step() -> None:
 def send_if_changed() -> None:
     """Send a fresh list if the collection changed since the last one (reviews on the laptop,
     applied phone answers, a sync). Quick and windowless unless there's audio to make."""
-    if not mw.col or mw.col.mod == _last_sent_mod:
+    if not mw.col or mw.col.mod == _last_sent_mod or not in_audio_profile():
         return
 
     def done(pack: dict) -> None:
@@ -386,7 +447,7 @@ def startup_check() -> None:
     if not _startup_pending:
         return
     _startup_pending = False
-    if not setting("decks") or not helper_python().exists():
+    if not in_audio_profile() or not setting("decks") or not helper_python().exists():
         return
     check_grades(mode="startup")
 
@@ -419,8 +480,17 @@ def check_grades(mode: str = "manual", then=None) -> None:
             detail = (result.stderr.strip().splitlines() or [""])[-1][:300]
             raise RuntimeError("Couldn't download your phone answers. Check your internet connection, then try "
                                f"Tools ▸ Audio Review ▸ Apply phone answers.\n\nDetails: {detail}")
-        names = json.loads(result.stdout.strip() or "[]")
-        files = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(INBOX.glob("*.json"))]
+        names, files = [], []
+        for name in json.loads(result.stdout.strip() or "[]"):
+            path = INBOX / (name.replace("/", "_") + ".json")
+            data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+            if data is not None and from_another_collection(col, data):
+                # Not this collection's: never applied or deleted from here (see apply.py).
+                print(f"Audio Review: left {name} alone: none of its cards are in this collection")
+                continue
+            names.append(name)
+            if data is not None:
+                files.append(data)
         return (plan_grades(col, files) if files else None), names
 
     def after() -> None:
@@ -569,10 +639,100 @@ class OtherComputerApplying(Exception):
         self.by = by
 
 
+# ---------- Updates (test builds, from the project's website; updates.py) ----------
+
+_checked_updates = False
+
+
+def anki_point_version() -> int:
+    from anki.utils import point_version
+
+    return point_version()
+
+
+def check_for_updates(manual: bool = False) -> None:
+    """Once when Anki opens (if Settings ▸ Options allows it), and from the menu. Only fetches
+    latest.json; a newer build shows in Audio Review's box with an Update button."""
+    global _checked_updates
+    if not manual:
+        if _checked_updates or not setting("check_updates") or not updates.updatable():
+            return
+        _checked_updates = True
+    elif not updates.updatable():
+        showInfo("This copy of Audio Review wasn't installed from a test build, so it isn't updated from here. "
+                 "(Copied from the source folder: update it the same way. From AnkiWeb: Anki updates it.)")
+        return
+
+    def done(future) -> None:
+        try:
+            latest = future.result()
+        except Exception as err:  # noqa: BLE001 - offline etc.
+            if manual:
+                showWarning(f"Couldn't check for updates (are you offline?).\n\nDetails: {err}")
+            else:
+                print(f"Audio Review: couldn't check for updates: {err}")
+            return
+        main_bar.refresh()
+        if not manual:
+            if not setting("main_bar") and updates.waiting(anki_point_version()):
+                tooltip("Audio Review: an update is ready (Tools ▸ Audio Review ▸ Check for updates).", period=8000)
+            return
+        if updates.installed_now():
+            showInfo("Audio Review is already updated. Restart Anki to finish.")
+        elif updates.newer(latest, anki_point_version()):
+            install_update()
+        else:
+            showInfo(f"You have the newest Audio Review: {updates.describe(updates.installed() or {})}.")
+
+    mw.taskman.run_in_background(updates.fetch_latest, done)
+
+
+def install_update() -> None:
+    """The box's Update button: download, check and install the newer build with Anki's installer."""
+    from aqt.addons import InstallOk
+
+    latest = updates.waiting(anki_point_version())
+    if not latest:
+        tooltip("Audio Review: no update is waiting.")
+        return
+    if main_bar.helper_running():
+        showInfo("Audio Review is working right now (see its box on Anki's main screen). Let it finish, "
+                 "or press Stop, then press Update.")
+        return
+    notes = f"\n\nWhat's new: {latest['notes']}" if latest.get("notes") else ""
+    if not askUser(f"Update Audio Review to {updates.describe(latest)}?{notes}\n\nYour settings, phone pairing "
+                   "and audio are kept. Anki needs a restart afterwards."):
+        return
+
+    def done(future) -> None:
+        try:
+            path = future.result()
+        except Exception as err:  # noqa: BLE001
+            showWarning(f"Couldn't download the Audio Review update: {err}")
+            return
+        try:
+            result = mw.addonManager.install(str(path))
+        finally:
+            import shutil
+
+            shutil.rmtree(path.parent, ignore_errors=True)
+        if isinstance(result, InstallOk):
+            updates.mark_installed(latest)
+            main_bar.refresh()
+            showInfo(f"Audio Review is updated to {updates.describe(latest)}.\n\nRestart Anki to finish "
+                     "(close it and open it again). Until then, Anki keeps using the old version.")
+        else:
+            showWarning(f"Anki couldn't install the Audio Review update ({result.errmsg}). Nothing was changed; "
+                        "try again later, or install the file from the guide by hand.")
+
+    mw.taskman.with_progress(lambda: updates.download(latest), done, label="Downloading the Audio Review update…")
+
+
 # ---------- Pair phone ----------
 
 def pair_phone() -> None:
-    open_settings("Phone")
+    if not other_profile():
+        open_settings("Phone")
 
 
 # ---------- Status ----------
@@ -617,7 +777,8 @@ def show_stats() -> None:
 # ---------- Setup ----------
 
 def open_settings_menu() -> None:
-    open_settings()
+    if not other_profile():
+        open_settings()
 
 
 def setup() -> None:
@@ -633,6 +794,7 @@ def setup() -> None:
                       ("Status", show_status),
                       ("Audio stats", show_stats),
                       (None, None),
+                      ("Check for updates", lambda: check_for_updates(manual=True)),
                       ("Help", lambda: openLink(HELP_URL))):
         if label is None:
             menu.addSeparator()
@@ -648,7 +810,8 @@ def setup() -> None:
     gui_hooks.profile_will_close.append(on_close)
     gui_hooks.state_did_change.append(on_state_change)
     main_bar.setup({"send": send_to_car, "prepare": prepare_audio, "check": apply_car_grades, "stop": stop_running,
-                    "settings": open_settings_menu, "pair": pair_phone}, setting)
+                    "settings": open_settings_menu, "pair": pair_phone, "this-profile": use_in_this_profile,
+                    "update": install_update}, setting)
     # No timer: like Anki itself, Audio Review syncs when Anki syncs, opens and closes, so a laptop
     # left open all day makes no requests in between.
 

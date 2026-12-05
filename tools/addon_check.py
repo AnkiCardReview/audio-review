@@ -1,0 +1,235 @@
+"""Check the add-on's own logic inside a stand-in Anki: one profile per computer, phone answers
+from another collection, and updating a test build. Off-screen, with a throwaway collection,
+CarReview folder and add-ons folder; nothing real is touched and nothing leaves the computer
+(the "website" is a local folder served on 127.0.0.1).
+
+    python tools/addon_check.py
+
+Needs Anki's GUI package from PyPI in the Python that runs it (`pip install "aqt[qt6]"`).
+"""
+
+from __future__ import annotations
+
+import functools
+import http.server
+import json
+import os
+import shutil
+import sys
+import tempfile
+import threading
+import zipfile
+from concurrent.futures import Future
+from pathlib import Path
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parent.parent
+TMP = Path(tempfile.mkdtemp(prefix="ar-addon-check-"))
+os.environ["CAR_REVIEW_HOME"] = str(TMP / "home")
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+sys.path.insert(0, str(ROOT / "addon"))
+sys.path.insert(0, str(ROOT / "tools"))
+
+from anki.collection import Collection  # noqa: E402
+
+failures: list[str] = []
+
+
+def check(ok: bool, what: str) -> None:
+    print(("PASS " if ok else "FAIL ") + what, flush=True)
+    if not ok:
+        failures.append(what)
+
+
+class Addons:
+    """Anki's add-on manager, as far as the add-on uses it while running."""
+
+    def __init__(self) -> None:
+        self.config: dict = {}
+
+    def getConfig(self, _name):  # noqa: N802 (Anki's names)
+        return dict(self.config)
+
+    def writeConfig(self, _name, config):  # noqa: N802
+        self.config = dict(config)
+
+    def setConfigAction(self, _name, _action):  # noqa: N802
+        pass
+
+
+def serve(folder: Path) -> str:
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(folder))
+    handler.log_message = lambda *a: None
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return f"http://127.0.0.1:{server.server_address[1]}/"
+
+
+def main() -> None:
+    import aqt
+    from aqt.qt import QApplication, QMainWindow, QMenu
+
+    app = QApplication(sys.argv)  # noqa: F841
+
+    col = Collection(str(TMP / "collection.anki2"))
+    note = col.new_note(col.models.by_name("Cloze"))
+    note["Text"] = "Warfarin inhibits {{c1::vitamin K epoxide reductase}}."
+    col.add_note(note, col.decks.id("Medicine"))
+    cid = col.find_cards("deck:Medicine")[0]
+
+    mw = QMainWindow()
+    mw.col = col
+    mw.state = "deckBrowser"
+    mw.pm = SimpleNamespace(name="Alice", auto_syncing_enabled=lambda: False, sync_auth=lambda: None,
+                            collectionPath=lambda: str(TMP / "collection.anki2"))
+    mw.form = SimpleNamespace(menuTools=QMenu())
+    mw.addonManager = Addons()
+    aqt.mw = mw
+
+    from car_review import anki_addon, main_bar, updates
+    from car_review.apply import from_another_collection, plan_grades
+    from car_review.common import HOME
+
+    asked: list[str] = []
+    shown: list[str] = []
+    opened: list[str] = []
+    sent: list[str] = []
+    anki_addon.askUser = lambda text, *a, **k: asked.append(text) or answer["yes"]
+    anki_addon.showInfo = lambda text, *a, **k: shown.append(text)
+    anki_addon.showWarning = lambda text, *a, **k: shown.append("warning: " + text)
+    anki_addon.tooltip = lambda text, *a, **k: shown.append(text)
+    anki_addon.open_settings = lambda start_at="Welcome", first_run=False: opened.append(start_at)
+    anki_addon.start_send = lambda pack, voice, window=False: sent.append("send")
+    anki_addon.check_grades = lambda mode="manual", then=None: sent.append("check " + mode)
+    anki_addon.helper_python = lambda windowless=False: Path(sys.executable)  # "the voice is set up"
+    answer = {"yes": False}
+    config = mw.addonManager
+
+    # ---- One profile per computer ----
+    HOME.mkdir(parents=True, exist_ok=True)
+    (HOME / "morning.json").write_text(json.dumps({"profile": "Bob"}))
+    config.config = {"decks": ["Medicine"], "setup_done": True}
+    anki_addon.claim_profile_if_unset()
+    check(config.config.get("profile") == "Bob", "an install from before takes the profile that last sent a list")
+    check(not anki_addon.in_audio_profile(), "Alice's profile isn't Audio Review's")
+    bar = main_bar.bar_html()
+    check("Use Audio Review in this profile" in bar and "Bob" in bar and "Send to phone" not in bar,
+          "the box offers to move it here, and nothing else")
+    anki_addon.on_close()
+    anki_addon.keep_in_step()
+    anki_addon._startup_pending = True
+    anki_addon.startup_check()
+    check(not sent, f"no sending or checking the phone in another profile ({sent})")
+    check(anki_addon.need_setup() and asked and "Bob" in asked[-1] and not opened,
+          "menu actions ask first, and do nothing on No")
+    anki_addon.send_to_car()
+    check(not sent, "Send to phone does nothing after No")
+
+    answer["yes"] = True
+    anki_addon.use_in_this_profile()
+    check(config.config.get("profile") == "Alice" and anki_addon.in_audio_profile() and opened == ["Decks"],
+          "Use it in this profile moves it, then opens Decks")
+    check("Use Audio Review in this profile" not in main_bar.bar_html(), "the box is back to normal")
+    anki_addon.on_close()
+    check(sent == ["send"], "and Alice's profile sends again on close")
+
+    (HOME / "morning.json").unlink()
+    config.config = {}
+    anki_addon.claim_profile_if_unset()
+    check(config.config.get("profile") == "Alice", "a new install takes the profile it first opens in")
+
+    # ---- Phone answers from another collection ----
+    other = {"grades": [{"cid": 1, "rating": 3, "at": 1, "day": 1}, {"cid": 2, "rating": 0, "at": 2, "day": 1}]}
+    mine = {"grades": [{"cid": cid, "rating": 3, "at": 3, "day": 1}]}
+    check(from_another_collection(col, other), "answers to another collection's cards are recognised")
+    check(not from_another_collection(col, mine), "answers to this collection's cards aren't")
+    check(not from_another_collection(col, {"grades": []}), "an empty file isn't counted as another collection's")
+    plan = plan_grades(col, [other])
+    check(not plan.cards and not plan.skip_tags and plan.skipped.get("card deleted") == 2,
+          f"a skip for a card that isn't here is counted, not tagged ({dict(plan.skipped)})")
+
+    # ---- Updating a test build ----
+    import package_addon
+
+    site = TMP / "site"
+    package_addon.SITE_DIR = site
+    package_addon.OUT = TMP / "dist" / "audio_review.ankiaddon"
+    package_addon.release("", number=1_000)
+    old_build = TMP / "old.ankiaddon"
+    shutil.copy(package_addon.OUT, old_build)
+    package_addon.release("Clearer words in the box.", number=2_000)
+    latest = json.loads((site / "latest.json").read_text())
+    check(latest["build"] == 2_000 and latest["notes"] == "Clearer words in the box.", "a release writes latest.json")
+    check(zipfile.ZipFile(old_build).read("build.json") and package_addon.check() == 0,
+          "test builds carry build.json, and --check sees the source is released")
+
+    from aqt.addons import AddonManager
+
+    addons = TMP / "addons21"
+    addons.mkdir()
+    manager = AddonManager.__new__(AddonManager)  # Anki's real installer, without Anki's window
+    manager.mw = SimpleNamespace(pm=SimpleNamespace(addonFolder=lambda: str(addons)))
+    manager.deleteAddon = lambda module: shutil.rmtree(manager.addonsFolder(module))  # not the real trash
+    manager.install(str(old_build))
+    meta = json.loads((addons / "car_review" / "meta.json").read_text())
+    meta["config"] = {"decks": ["Medicine"], "profile": "Alice"}
+    (addons / "car_review" / "meta.json").write_text(json.dumps(meta))
+
+    url = serve(site)
+    updates.SITE, updates.LATEST_URL = url, url + "latest.json"
+    updates.installed = lambda: json.loads((addons / "car_review" / "build.json").read_text())
+    check(updates.updatable() and updates.waiting(anki_addon.anki_point_version()) is None, "nothing waits before a check")
+    found = updates.fetch_latest()
+    check(found["build"] == 2_000 and updates.waiting(anki_addon.anki_point_version()), "the check finds the newer build")
+    bar = main_bar.bar_html()
+    check("An update is ready" in bar and "Clearer words" in bar and "carreview:update" in bar, "the box shows Update…")
+    check(not updates.newer(dict(found, min_point_version=999_999), anki_addon.anki_point_version()),
+          "a build for a newer Anki isn't offered")
+
+    def run_now(task, on_done, **_kw):
+        future: Future = Future()
+        try:
+            future.set_result(task())
+        except Exception as err:  # noqa: BLE001
+            future.set_exception(err)
+        on_done(future)
+
+    mw.taskman = SimpleNamespace(with_progress=run_now, run_in_background=lambda task, on_done: run_now(task, on_done))
+    mw.addonManager = manager
+    main_bar.helper_running = lambda: True
+    shown.clear()
+    anki_addon.install_update()
+    check(shown and "working right now" in shown[-1], "no updating while a job runs")
+
+    main_bar.helper_running = lambda: False
+    good_latest = (site / "latest.json").read_text()
+    (site / "latest.json").write_text(good_latest.replace(latest["sha256"], "0" * 64))
+    updates.fetch_latest()
+    shown.clear()
+    anki_addon.install_update()
+    check(shown and shown[-1].startswith("warning:") and "doesn't match" in shown[-1]
+          and json.loads((addons / "car_review" / "build.json").read_text())["build"] == 1_000,
+          "a file that doesn't match latest.json is refused, nothing changes")
+
+    (site / "latest.json").write_text(good_latest)
+    updates.fetch_latest()
+    shown.clear()
+    anki_addon.install_update()
+    installed = json.loads((addons / "car_review" / "build.json").read_text())
+    config_after = json.loads((addons / "car_review" / "meta.json").read_text()).get("config")
+    check(installed["build"] == 2_000, "Update installs the new build with Anki's installer")
+    check(config_after == {"decks": ["Medicine"], "profile": "Alice"}, f"the settings are kept ({config_after})")
+    check(shown and "Restart Anki" in shown[-1], "it asks for a restart")
+    check("Restart Anki to finish" in main_bar.bar_html() and "carreview:update" not in main_bar.bar_html(),
+          "the box says to restart, with no Update button")
+    leftovers = [p for p in Path(tempfile.gettempdir()).glob("audio-review-update-*")]
+    check(not leftovers, "the downloaded file is cleaned up")
+
+    col.close(downgrade=False)
+    shutil.rmtree(TMP, ignore_errors=True)
+    print("All passed" if not failures else f"{len(failures)} failed")
+    sys.exit(1 if failures else 0)
+
+
+if __name__ == "__main__":
+    main()

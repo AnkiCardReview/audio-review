@@ -36,11 +36,15 @@
    - Write-once, with a "re-voice this card myself" fallback.
    - Saves hours of voicing for new users; ~6 GB for a fully used AnKing deck.
    - Without a card: shard across up to 10 free D1 databases.
-3. **Before going public:**
+3. **Small beta (December 2026):** testers install test builds from `docs/addon/`, which update themselves (`updates.py`); guide in `help/beta.md`.
+   - **Mac:** GitHub Actions runs voice setup, audio, the next day's list and two computers on an Apple-silicon Mac for every push, but nobody has used it on a real Mac day to day. First Mac tester's numbers go here. Intel Macs aren't checked (GitHub's Intel runners are being retired).
+   - **Android:** untested.
+   - **Two people on one computer** (two Anki profiles, two phones) isn't supported: settings and pairing are per computer, so Audio Review is locked to one profile. Supporting it means a pairing and a `CarReview` subfolder per profile.
+4. **Before going public:**
    - Per-stranger limits on the relay (box creation and quota).
    - A GitHub Action that deploys the relay on push (needs a Cloudflare API token secret).
    - The GitHub org name contains "Anki", a trademark: moving orgs would change the app's address again.
-4. **Ideas parked:** respellings for names the voice gets wrong; a per-card "doesn't sound right" re-voice; spoken "next card in N minutes" cues. A native iOS app isn't needed unless the web app hits a wall.
+5. **Ideas parked:** respellings for names the voice gets wrong; a per-card "doesn't sound right" re-voice; spoken "next card in N minutes" cues. A native iOS app isn't needed unless the web app hits a wall.
 
 ## History (highlights)
 - **Oct 2026:** first version, for the car.
@@ -57,3 +61,8 @@
   - Pocket lock, study-time estimate and self-update on the phone (v21–v26).
   - The next day's list never worked on computers set up with voice setup, because Anki's engine was missing from the helper's Python. The helper now adds the version matching the user's Anki when Anki closes. Tested on a copy of a collection: 676 cards for the next day.
   - v27: words were cut at both ends of clips made by the ONNX voice. They had only appeared on the phone since the desktop started sending its audio. The phone now measures each clip's quiet instead of skipping a fixed 0.3 s and 0.4 s.
+- **Dec 5:** ready for a small beta.
+  - One Anki profile per computer, so profiles never cross; answers whose cards aren't in the open collection are never applied or deleted there.
+  - Test builds on GitHub Pages that the add-on offers as updates.
+  - Mac and Windows checks on GitHub Actions (`tools/platform_check.py`). On the desktop, from nothing: voice setup 25 s, voice loads in 3.6 s, 1.2 s a clip on 3 threads.
+  - Tester guide (`help/beta.md`).

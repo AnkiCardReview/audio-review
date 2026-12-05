@@ -7,5 +7,7 @@
     "auto_voice": true,
     "main_bar": true,
     "python": "",
-    "setup_done": false
+    "setup_done": false,
+    "profile": "",
+    "check_updates": true
 }

@@ -1,0 +1,10 @@
+{
+  "version": "0.1.0",
+  "build": 1796495311,
+  "file": "audio_review.ankiaddon",
+  "size": 209032,
+  "sha256": "1cd266b1941356716b0572818f5f362d1794f33f6ba1a9a63fcc4d0f69946f39",
+  "min_point_version": 241100,
+  "source": "aefe190d88b8e05d97879536ee6c3ec6753fd09fcbcbae79e920258de9ce2277",
+  "notes": "Works in one Anki profile per computer, and updates itself from this box."
+}

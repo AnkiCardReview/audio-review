@@ -80,6 +80,9 @@ def main() -> None:
 
     mw = MainWindow()
     mw.col = make_collection()
+    from types import SimpleNamespace
+
+    mw.pm = SimpleNamespace(name="Test")  # the Anki profile that's open
     mw.addonManager = Addons()
     aqt.mw = mw
 
@@ -152,7 +155,8 @@ def main() -> None:
     check(not dialog.isVisible(), "Finish saves and closes the setup window")
     cfg = mw.addonManager.config
     check(cfg.get("decks") == ["Medicine::Cardio", "Medicine"] and cfg.get("days_ahead") == 5
-          and cfg.get("auto_apply") is True and cfg.get("auto_voice") is True and cfg.get("setup_done") is True,
+          and cfg.get("auto_apply") is True and cfg.get("auto_voice") is True and cfg.get("setup_done") is True
+          and cfg.get("profile") == "Test" and cfg.get("check_updates") is True,
           f"saved config {cfg}")
 
     # Reopening as settings shows the saved choices.

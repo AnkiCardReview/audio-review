@@ -17,10 +17,12 @@ Nothing here needs an account, a terminal or any settings files.
 2. Paste the code *(coming soon)* and press OK.
 3. Restart Anki.
 
-**From a file (until then):**
-1. Download `audio_review.ankiaddon` from the project's [Releases page](https://github.com/AnkiCardReview/audio-review/releases) *(not published yet)*.
+**From a file (test builds, until then):**
+1. Download [audio_review.ankiaddon](https://ankicardreview.github.io/audio-review/addon/audio_review.ankiaddon).
 2. Double-click the file, or in Anki use **Tools ▸ Add-ons ▸ Install from file…**
 3. Restart Anki.
+
+A test build updates itself: when a newer one is out, the Audio Review box under your decks says **An update is ready** with an **Update** button. Nothing installs until you press it; then restart Anki. Anki looks once each time it opens (Settings ▸ Options can turn that off), and **Tools ▸ Audio Review ▸ Check for updates** looks straight away.
 
 ## 2. The setup window
 
@@ -131,6 +133,8 @@ Sync Anki when you switch computers, as you would anyway.
 - **Decks, options, voice, phone:** Tools ▸ Audio Review ▸ Settings
 - **Another computer:** Tools ▸ Audio Review ▸ Settings ▸ Phone ▸ *Add another computer* / *Join from another computer*
 - **New or lost phone:** Tools ▸ Audio Review ▸ Pair phone ▸ *Make a new code* (other computers that joined it then join again)
+- **Updates:** Tools ▸ Audio Review ▸ Check for updates (test builds; from AnkiWeb, Anki updates it)
+- **Another Anki profile:** Audio Review works in one profile per computer. In the other profile, the Audio Review box has **Use Audio Review in this profile**.
 - **Something's not right:** see [Troubleshooting](troubleshooting.md)
 
 ## Removing Audio Review

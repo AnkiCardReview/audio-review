@@ -43,6 +43,16 @@ Everything is encrypted on the devices (AES-256-GCM, keys from one pairing secre
 
 **Anki's main-screen box** (`main_bar.py`): shows the last send (`status.json`), the phone's state as of the last send or check (`phone.json`: audio waiting in the mailbox, answers waiting, when the phone last reported clips), and "⏳ Working now… [Stop]" while the helper holds the lock (`helper stop` ends that process). It never contacts the relay itself: a 3-second timer only looks at file times.
 
+**One Anki profile per computer.** The add-on's settings and the pairing belong to the computer (`addons21/car_review/meta.json`, `~/CarReview`), not to a profile. With several profiles, one profile's list would replace another's on the phone, and its answers could be applied to the wrong collection. So the config holds `profile`: set the first time a profile opens (to `morning.json`'s profile for installs from before, else the open one) and whenever Settings is saved. Other profiles don't send, check the phone or apply answers; the box offers *Use Audio Review in this profile*, and menu actions ask first. Also, a phone answer file none of whose cards exist in the open collection is never applied or deleted from there (`apply.from_another_collection`); the relay removes it after 3 days.
+
+**Updates for test builds** (`updates.py`, until the add-on is on AnkiWeb):
+- `tools/package_addon.py --release` makes a test build: the zip carries `build.json` (version, build = when it was made, the source fingerprint), and it goes to `docs/addon/` with `latest.json` (build, size, SHA-256, min Anki, optional notes). Pushing publishes it on GitHub Pages.
+- The add-on fetches `latest.json` once per Anki start (10 s after the profile opens, if `check_updates` is on) and from Tools ▸ Audio Review ▸ Check for updates. A newer build shows in the box with **Update…**.
+- Update: refused while the helper runs; downloads the file, checks size and SHA-256, installs with `mw.addonManager.install` (Anki's own installer: the old folder goes to the trash, `meta.json`'s config is kept), then asks for a restart. Helper processes started before the restart already use the new files.
+- Only a `car_review` folder with a `build.json` updates this way: a copy from source has none (a developer's), and an AnkiWeb install lives in a numbered folder that Anki updates.
+- The SHA-256 guards against a broken or half-published download, not against someone who can push to the repo: they could change `latest.json` too (the same trust as the phone app).
+- CI warns when the add-on source changed since the last test build (`package_addon.py --check`).
+
 **Settings** (`settings.py`): the first time, a guided setup (Welcome, Decks, Voice, Phone & computers, Options, Done). Afterwards Settings shows just Decks, Voice, Phone & computers, Options, with Save and Cancel. The settings the helper needs are copied to `~/CarReview/morning.json`.
 
 **Pairing and several computers:**
@@ -53,7 +63,7 @@ Everything is encrypted on the devices (AES-256-GCM, keys from one pairing secre
 
 **Voice** (`voice.py`, `voice_setup.py`): Kokoro "Heart" (af_heart) through kokoro-onnx on ONNX Runtime, with misaki for pronunciation. It's installed into `~/CarReview` by voice setup (uv, Python 3.12, hash-pinned packages, the fp16 model; about 340 MB). Threads: `voice_threads` (default 3). NVIDIA: onnxruntime-gpu with CUDA 13 + cuDNN 9 from `gpu-nvidia-requirements.txt` (about 1.3 GB, hash-pinned). The card is tested, and audio falls back to the processor with the reason in `voice-device.json`. AMD/Intel via DirectML fails on Kokoro's ConvTranspose layer (see the roadmap). An older PyTorch engine is still supported for early installs.
 
-**Files in `~/CarReview`** (per computer, never copied between computers): `venv`, `voice`, `audio-cache` (kept forever), `pairing.json`, `computer.json` (random id + computer name), `outbox/pack.json`, `status.json`, `phone.json`, `list-sent.json`, `have.json`, `bundles.json`, `last-sent.json`, `voice-speed.json`, `voice-device.json`, `morning.json`, `anki-engine.json`, `helper.lock`, `helper.log`, `setup.log`, `inbox/`, `timing/`.
+**Files in `~/CarReview`** (per computer, never copied between computers): `venv`, `voice`, `audio-cache` (kept forever), `pairing.json`, `computer.json` (random id + computer name), `outbox/pack.json`, `status.json`, `phone.json`, `list-sent.json`, `have.json`, `bundles.json`, `last-sent.json`, `voice-speed.json`, `voice-device.json`, `morning.json`, `anki-engine.json`, `update.json` (what the last update check found), `helper.lock`, `helper.log`, `setup.log`, `inbox/`, `timing/`.
 
 ## Phone (`docs/app.js`)
 - **Storage:** IndexedDB (`car-review`: `kv` and `audio` stores) and localStorage. A Home Screen app on iPhone has its own storage, separate from Safari.

@@ -20,6 +20,7 @@ from typing import Any, Callable
 from aqt import gui_hooks, mw
 from aqt.qt import QTimer
 
+from . import updates
 from .common import HOME, PAIRING, PHONE, STATUS, pid_alive
 
 LOCK = HOME / "helper.lock"
@@ -58,6 +59,33 @@ def _helper_running() -> bool:
         return LOCK.exists() and pid_alive(int(LOCK.read_text()))
     except (OSError, ValueError):
         return False
+
+
+helper_running = _helper_running  # for anki_addon (no updating while a job runs)
+
+
+def _point_version() -> int:
+    try:
+        from anki.utils import point_version
+
+        return point_version()
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+def _update_line() -> str:
+    """A newer test build of the add-on (updates.py), or the restart it waits for."""
+    done = updates.installed_now()
+    if done:
+        return (f'<div class="crb-working">✓ Audio Review is updated to {html.escape(updates.describe(done))}. '
+                "Restart Anki to finish.</div>")
+    latest = updates.waiting(_point_version())
+    if not latest:
+        return ""
+    notes = f" <span class=crb-dim>{html.escape(str(latest['notes']))}</span>" if latest.get("notes") else ""
+    return (f'<div class="crb-working">An update is ready: {html.escape(updates.describe(latest))}.{notes}'
+            + _button("update", "Update…", "Download and install it with Anki's installer; your settings are kept")
+            + "</div>")
 
 
 def _sent_line() -> str:
@@ -145,8 +173,20 @@ def _button(action: str, label: str, title: str) -> str:
             f"{html.escape(label)}</button>")
 
 
+def _other_profile() -> str:
+    """The profile Audio Review works in, if it isn't the one that's open."""
+    profile = _setting("profile") or ""
+    return profile if profile and mw.pm is not None and mw.pm.name != profile else ""
+
+
 def bar_html() -> str:
-    if not _setting("decks"):
+    if _other_profile():
+        body = (f"Audio Review works in the Anki profile “{html.escape(_other_profile())}” on this computer, so it "
+                "does nothing in this one: no sending, and no phone answers. One profile at a time keeps each "
+                "collection's cards and answers apart.")
+        buttons = _button("this-profile", "Use Audio Review in this profile…",
+                          "Send this profile's cards to the phone instead (the other profile stops sending)")
+    elif not _setting("decks"):
         body = "Choose which decks to hear as audio to get started."
         buttons = _button("settings", "Set up Audio Review…", "Choose decks, set up the voice and pair your phone")
     elif not PAIRING.exists():
@@ -160,6 +200,8 @@ def bar_html() -> str:
                    + _button("check", "Check phone",
                              "See what the phone has downloaded, and pick up its phone answers")
                    + _button("settings", "Settings…", "Audio Review settings"))
+    hint = "" if _other_profile() else f'<div class="crb-hint">{_auto_hint()}</div>'
+    update = _update_line()
     return f"""
 <div id="{BAR_ID}">
 <style>
@@ -174,9 +216,9 @@ def bar_html() -> str:
 #{BAR_ID} .crb-hint {{ margin-top: .5em; font-size: .85em; opacity: .65; }}
 </style>
 <div class="crb-title">🎧 Audio Review</div>
-{body}
+{update}{body}
 <div class="crb-buttons">{buttons}</div>
-<div class="crb-hint">{_auto_hint()}</div>
+{hint}
 </div>"""
 
 
@@ -189,7 +231,7 @@ def _signature() -> tuple:
 
     # The minute too, so "just now" and "today" stay right; and whether a job is still running.
     return (mtime(STATUS), mtime(PHONE), mtime(LOCK), LOCK.exists(), PAIRING.exists(), bool(_setting("decks")),
-            int(time.time() // 60))
+            _other_profile(), mtime(updates.FOUND), bool(updates.installed_now()), int(time.time() // 60))
 
 
 def on_render(deck_browser, content) -> None:

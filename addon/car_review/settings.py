@@ -41,6 +41,8 @@ DEFAULTS = {
     "main_bar": True,     # the Audio Review bar under the deck list on Anki's main screen
     "python": "",         # Audio Review's Python, if not in the default place
     "setup_done": False,  # the setup wizard has been shown once
+    "profile": "",        # the one Anki profile Audio Review works in on this computer
+    "check_updates": True,  # look for a newer test build when Anki opens (updates.py)
 }
 HELP_URL = "https://github.com/AnkiCardReview/audio-review#readme"
 TROUBLESHOOTING_URL = "https://github.com/AnkiCardReview/audio-review/blob/main/help/troubleshooting.md"
@@ -395,6 +397,13 @@ class SettingsDialog(QDialog):
         layout.addWidget(self.main_bar)
         layout.addWidget(small("A box under your decks: what was sent, what your phone has, what's running "
                                "now, and the buttons."))
+
+        self.check_updates = QCheckBox("Check for Audio Review updates when Anki opens")
+        self.check_updates.setChecked(bool(self.config.get("check_updates", True)))
+        layout.addWidget(self.check_updates)
+        layout.addWidget(small("It fetches one small file from the Audio Review website; nothing about you or "
+                               "your cards is sent. A new version shows in the box with an <b>Update</b> "
+                               "button, and only installs when you press it."))
         layout.addStretch(1)
 
     # ----- Voice -----
@@ -759,9 +768,11 @@ class SettingsDialog(QDialog):
             "auto_voice": self.auto_voice.isChecked(),
             "auto_apply": self.auto_apply.isChecked(),
             "main_bar": self.main_bar.isChecked(),
+            "check_updates": self.check_updates.isChecked(),
             "voice_threads": self.threads.value(),
             "voice_gpu": self.gpu.isChecked(),
             "setup_done": True,
+            "profile": mw.pm.name,  # saving settings here makes this the profile Audio Review works in
         })
         return cfg
 

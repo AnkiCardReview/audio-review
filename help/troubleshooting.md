@@ -104,7 +104,12 @@ Audio Review asks the browser to keep its data. iPhones can still clear website 
 One phone per computer for now. Pairing a second phone with the same code works, but both would play the same cards.
 
 ### Can I use two computers?
-Use Audio Review on one computer, the one you open and close each day. Answers are recorded in your collection when applied, so they sync to your other devices as normal Anki reviews.
+Yes, with one phone: Tools ▸ Audio Review ▸ Settings ▸ Phone ▸ *Add another computer* on the first one, *Join from another computer* on the second. The newest list wins, and answers are applied once. See [More than one computer](setup.md#more-than-one-computer).
+
+### Audio Review says it works in another Anki profile
+Audio Review works in one Anki profile per computer, so one profile's cards never replace another's on the phone and phone answers never reach the wrong collection. In other profiles it does nothing. To move it, open the profile you want and press **Use Audio Review in this profile** in the Audio Review box, then choose that profile's decks. Answers not yet applied in the old profile stay in the mailbox for 3 days: apply them there first if you want them.
+
+Two people sharing one computer, each with their own phone, isn't supported yet: one of you can use it.
 
 ---
 

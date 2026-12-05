@@ -1,6 +1,6 @@
 # Privacy policy
 
-*Last updated: 26 October 2026*
+*Last updated: 5 December 2026*
 
 Audio Review is a free, open-source project. It's built so that nobody but you can read your cards or your answers, including the people who run it. This page explains, in plain words, what data exists, where it goes and who can see it.
 
@@ -21,7 +21,7 @@ Audio Review is a free, open-source project. It's built so that nobody but you c
 | Clip timings: for each clip, how long it took to start after a button press, how long it played and how long you took to press after it (times only, no card text) | Sent along with your answers, encrypted the same way; then the last 14 days on your computer (`CarReview/timing`), for speed tuning | Only your devices |
 | The pairing key (the QR code) | Your computer (`CarReview/pairing.json` in your home folder) and your phone's browser storage | Only you |
 | Audio clips and the voice | Your computer (`CarReview` folder) | Only you |
-| Audio Review settings | Your Anki profile (add-on config) | Only you |
+| Audio Review settings | Anki's add-ons folder on your computer (add-on config) | Only you |
 
 ## How the encryption works
 When you set up Audio Review, your computer makes a random 256-bit secret and shows it as a QR code. Scanning it gives your phone the same secret. From it, each device works out:
@@ -35,7 +35,7 @@ The secret travels in the part of the link after `#`, which browsers never send 
 
 | Service | Why | What it can see |
 |---|---|---|
-| **GitHub Pages** (GitHub, Inc.) | Hosts the phone app (a web page) | That a device loaded the page: IP address, browser type and time, as in any web server's logs. Not your key or cards. [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) |
+| **GitHub Pages** (GitHub, Inc.) | Hosts the phone app (a web page), and test builds of the add-on: a test build fetches one small file (`addon/latest.json`) each time Anki opens to see if there's a newer version, and downloads the update only when you press **Update** | That a device loaded the page or the file: IP address, browser type and time, as in any web server's logs. Not your key or cards. The update check sends nothing about you; Settings ▸ Options turns it off. [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) |
 | **Cloudflare Workers and D1** (Cloudflare, Inc.) | Runs the relay ("mailbox") | Encrypted files, their sizes and times, your mailbox name, and the IP addresses of requests, as Cloudflare processes them to run the service. Audio Review doesn't log or keep IP addresses. [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/) |
 | **GitHub, PyPI and Astral** | One-time voice setup downloads uv, Python, the voice engine and the voice model | Ordinary download requests (IP address, time). Nothing about you or your cards |
 
