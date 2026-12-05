@@ -29,7 +29,7 @@ When you set up Audio Review, your computer makes a random 256-bit secret and sh
 - a **write key**, so nobody else can put files in or delete files from your mailbox;
 - an **encryption key** that never leaves your devices. Every file is sealed with AES-256-GCM before upload. Audio files are named with a keyed fingerprint, so even the file names reveal nothing about your cards.
 
-The secret travels in the part of the link after `#`, which browsers never send to any server. If you lose a phone, **Tools ▸ Audio Review ▸ Pair phone ▸ Make a new code** deletes your old mailbox and makes a new secret; the old phone can no longer read or write anything.
+The secret travels in the part of the link after `#`, which browsers never send to any server. If you lose a phone, **Tools ▸ Audio Review ▸ Connect phone ▸ Make a new code** deletes your old mailbox and makes a new secret; the old phone can no longer read or write anything.
 
 ## Services involved
 
@@ -37,7 +37,7 @@ The secret travels in the part of the link after `#`, which browsers never send 
 |---|---|---|
 | **GitHub Pages** (GitHub, Inc.) | Hosts the phone app (a web page), and test builds of the add-on: a test build fetches one small file (`addon/latest.json`) each time Anki opens to see if there's a newer version, and downloads the update only when you press **Update** | That a device loaded the page or the file: IP address, browser type and time, as in any web server's logs. Not your key or cards. The update check sends nothing about you; Settings ▸ Options turns it off. [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) |
 | **Cloudflare Workers and D1** (Cloudflare, Inc.) | Runs the relay ("mailbox") | Encrypted files, their sizes and times, your mailbox name, and the IP addresses of requests, as Cloudflare processes them to run the service. Audio Review doesn't log or keep IP addresses. [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/) |
-| **GitHub, PyPI and Astral** | One-time voice setup downloads uv, Python, the voice engine and the voice model | Ordinary download requests (IP address, time). Nothing about you or your cards |
+| **GitHub, PyPI and Astral** | One-time voice setup downloads uv, Python, the voice engine and the voice model. It starts by itself when the setup window first opens, and shows with a Stop button | Ordinary download requests (IP address, time). Nothing about you or your cards |
 
 The phone app talks only to the relay. It loads nothing from anywhere else. (The one exception is an experimental developer page, `voice-test.html`, which isn't part of the app: it downloads an open-source voice engine from jsDelivr and a model from Hugging Face, and sends them nothing but the download requests.)
 
@@ -48,7 +48,7 @@ The phone app talks only to the relay. It loads nothing from anywhere else. (The
 
 ## Your choices
 - **Unpair the phone:** in the app, More ▸ *Unpair this phone* (deletes everything on the phone).
-- **Delete your mailbox:** Tools ▸ Audio Review ▸ Pair phone ▸ *Make a new code*.
+- **Delete your mailbox:** Tools ▸ Audio Review ▸ Connect phone ▸ *Make a new code*.
 - **Remove Audio Review completely:** see [Removing Audio Review](help/setup.md#removing-audio-review).
 
 ## Children

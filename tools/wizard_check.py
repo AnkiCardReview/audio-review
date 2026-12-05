@@ -89,6 +89,13 @@ def main() -> None:
     from car_review import settings
 
     settings.tooltip = lambda *a, **k: print("tooltip:", a[0])
+    started: list[str] = []
+
+    def pretend_voice_setup(task=None) -> None:  # no real 340 MB download in a check
+        started.append("voice setup")
+        settings.job.running, settings.job.label, settings.job.fraction = True, "Installing the voice engine…", 0.4
+
+    settings.start_voice_setup = pretend_voice_setup
     dialog = settings.SettingsDialog({}, settings.DEFAULTS, first_run=True)
     dialog.show()
 
@@ -104,6 +111,10 @@ def main() -> None:
         if dialog.engine_checked:
             break
     check(dialog.engine_checked and dialog.engine is None, "voice check reports 'not set up' in an empty folder")
+    settle(1.0)
+    check(started == ["voice setup"], f"the voice download starts by itself, once ({started})")
+    check("Getting the voice ready" in dialog.footer_text.text() and dialog.footer_button.text() == "Stop",
+          "the bottom of the window shows it, with Stop")
 
     for i, name in enumerate(settings.STEPS):
         dialog.go(i)
@@ -112,7 +123,8 @@ def main() -> None:
             # Don't put a real pairing code in screenshots.
             dialog.qr.setPixmap(settings.qr_pixmap(settings.APP_URL_FOR_SCREENSHOTS))
         dialog.grab().save(str(args.shots / f"wizard-{name.lower()}.png"))
-    check(dialog.pages.count() == len(settings.STEPS), "all six steps are built")
+    check(dialog.pages.count() == len(settings.PAGES) and settings.STEPS == ["Decks", "Phone", "Done"],
+          "three steps the first time (every page is built)")
 
     # Decks: the default is every top-level deck with cards due, in deck-list order.
     check(dialog.chosen_decks() == ["Medicine", "Pharmacology"], f"default decks {dialog.chosen_decks()}")
@@ -144,8 +156,9 @@ def main() -> None:
     # Done: says what's missing.
     dialog.go(settings.STEPS.index("Done"))
     settle()
-    check("not set up yet" in dialog.checklist.text(), "Done page says the voice is missing")
-    check(not dialog.prepare_button.isEnabled(), "Make audio is disabled without the voice")
+    check("still downloading" in dialog.checklist.text(), "Done page says the voice is still downloading")
+    check(not dialog.prepare_button.isEnabled(), "Make audio waits for the voice")
+    settings.job.running = False
 
     # Options and saving.
     dialog.days.setValue(5)

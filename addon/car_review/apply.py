@@ -34,7 +34,8 @@ LEDGER_KEY = "carReviewApplied"
 SKIP_TAG = "audio-review::skip"
 OLD_SKIP_TAG = "car-review::skip"  # from before the rename: still left out
 LEDGER_DAYS = 30
-RATINGS = {1: CardAnswer.AGAIN, 3: CardAnswer.GOOD}
+RATINGS = {1: CardAnswer.AGAIN, 2: CardAnswer.HARD, 3: CardAnswer.GOOD, 4: CardAnswer.EASY}
+LABELS = {1: "Again", 2: "Hard", 3: "Good", 4: "Easy"}
 
 
 @dataclass
@@ -146,10 +147,10 @@ def _card_problem(col: Collection, cid: int, grades: list[dict], today: int, led
 
 def _preview(col: Collection, cid: int, rating: int) -> str:
     states = col._backend.get_scheduling_states(cid)
-    state = states.again if rating == 1 else states.good
+    state = {1: states.again, 2: states.hard, 3: states.good, 4: states.easy}[rating]
     secs = _state_secs(state)
     days = _state_days(state)
-    label = "Again" if rating == 1 else "Good"
+    label = LABELS[rating]
     if secs is not None:
         return f"{label} → back in {max(1, round(secs / 60))} min"
     if days is not None:
@@ -209,7 +210,7 @@ def apply_plan(col: Collection, plan: Plan, allow_late: bool = False) -> Report:
                 # answer into "Apply phone answers" right away; otherwise a long session pushes it out.
                 col.merge_undo_entries(undo_point)
                 ledger[_grade_key(g)] = int(g["at"])
-                report.applied["Good" if g["rating"] == 3 else "Again"] += 1
+                report.applied[LABELS[g["rating"]]] += 1
                 # Self-check: the card must now be where Anki said that button would put it.
                 after = col.get_card(item.cid)
                 if expected_days is not None:

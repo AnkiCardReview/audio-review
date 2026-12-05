@@ -372,7 +372,7 @@ def read_file_json(path: Path) -> dict:
 
 
 # What can differ between a card in today's list and the same card in the next day's list.
-NEXT_DAY_FIELDS = ("cid", "kind", "block", "deck", "due_day", "due_at", "again_secs", "good_secs", "learn_steps",
+NEXT_DAY_FIELDS = ("cid", "kind", "block", "deck", "due_day", "due_at", "again_secs", "hard_secs", "good_secs", "easy_secs", "learn_steps",
                    "relearn_steps", "remaining_steps", "is_relearning")
 
 
@@ -475,7 +475,7 @@ def send(pack_path: Path, progress: Progress) -> None:
         else:
             progress.auto_close = True
             progress.finish("No phone is paired with this computer, so nothing was sent "
-                            "(Tools ▸ Audio Review ▸ Pair phone).")
+                            "(Tools ▸ Audio Review ▸ Connect phone).")
         return
     if not take_lock():
         if progress.windowless:

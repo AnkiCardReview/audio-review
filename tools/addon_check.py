@@ -148,6 +148,37 @@ def main() -> None:
     check(not plan.cards and not plan.skip_tags and plan.skipped.get("card deleted") == 2,
           f"a skip for a card that isn't here is counted, not tagged ({dict(plan.skipped)})")
 
+    # ---- Hard and Easy from the phone ----
+    import time as _time
+
+    from car_review.apply import apply_plan
+    from car_review.builder import build_pack
+
+    today = col.sched.today
+    col.db.execute("update cards set type=2, queue=2, due=?, ivl=10, factor=2500, reps=4 where id=?", today, cid)
+    note2 = col.new_note(col.models.by_name("Cloze"))
+    note2["Text"] = "Heparin activates {{c1::antithrombin}}."
+    col.add_note(note2, col.decks.id("Medicine"))
+    cid2 = [c for c in col.find_cards("deck:Medicine") if c != cid][0]
+    col.db.execute("update cards set type=2, queue=2, due=?, ivl=10, factor=2500, reps=4 where id=?", today, cid2)
+    pack = build_pack(col, ["Medicine"], days_ahead=0)
+    entry = next(c for c in pack["cards"] if c["cid"] == cid)
+    check(pack.get("ratings") == [1, 2, 3, 4] and all(k in entry for k in ("hard_secs", "easy_secs")),
+          "the list offers Hard and Easy, with Anki's timing for each")
+    made = int(_time.time()) - 60
+    at = int(_time.time() * 1000)
+    grades = {"grades": [{"cid": cid, "rating": 2, "at": at, "ms": 4000, "day": today, "list": made},
+                         {"cid": cid2, "rating": 4, "at": at + 5000, "ms": 3000, "day": today, "list": made}]}
+    plan = plan_grades(col, [grades])
+    previews = [c.preview for c in plan.cards]
+    check(len(plan.cards) == 2 and previews[0].startswith("Hard") and previews[1].startswith("Easy"),
+          f"Hard and Easy are planned ({previews})")
+    report = apply_plan(col, plan, allow_late=False)
+    hard_ivl, easy_ivl = (col.get_card(c).ivl for c in (cid, cid2))
+    check(report.applied == {"Hard": 1, "Easy": 1} and not report.mismatches and not report.failures,
+          f"Hard and Easy are applied through Anki's scheduler ({dict(report.applied)}, {report.mismatches + report.failures})")
+    check(easy_ivl > hard_ivl > 0, f"Easy gives a longer interval than Hard ({easy_ivl} vs {hard_ivl} days)")
+
     # ---- Updating a test build ----
     import package_addon
 

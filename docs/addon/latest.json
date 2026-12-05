@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
-  "build": 1796495311,
+  "build": 1796497034,
   "file": "audio_review.ankiaddon",
-  "size": 209032,
-  "sha256": "1cd266b1941356716b0572818f5f362d1794f33f6ba1a9a63fcc4d0f69946f39",
+  "size": 209464,
+  "sha256": "3938fc46729248a2974dc091b1aedcb7e1c49ede1b31687205a7d25fcca1bda4",
   "min_point_version": 241100,
-  "source": "b64c61521b3d5dabbb8b9f4e712686818dd698ddca967df1482c548098ac4c5a",
-  "notes": "Works in one Anki profile per computer, and updates itself from this box."
+  "source": "b805635b188c063a0c26b415da3a11dd147e6a3eb6f51350a1a279d07878244e",
+  "notes": "Simpler setup: three steps, and the voice downloads by itself. Hard and Easy from a remote."
 }

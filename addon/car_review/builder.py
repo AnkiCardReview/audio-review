@@ -62,14 +62,14 @@ def build_pack(col: Collection, deck_names: list[str], days_ahead: int = 1, now:
                 continue
             review_limits.append(_review_limit(col, did))
             block_start = len(cards)
-            for card, kind, again, good, due_day in _block_cards(col, did, today, days_ahead):
+            for card, kind, states, due_day in _block_cards(col, did, today, days_ahead):
                 if card.id in seen_cards:
                     continue
                 seen_cards.add(card.id)
                 if kind == "new" and not include_new:
                     skipped["new card (audio plays reviews)"] = skipped.get("new card (audio plays reviews)", 0) + 1
                     continue
-                entry = _card_entry(col, card, kind, again, good, block, name, due_day, skipped)
+                entry = _card_entry(col, card, kind, states, block, name, due_day, skipped)
                 if entry is None:
                     continue
                 # One card per note per day, as Anki's sibling burying does. Today's cards come from
@@ -100,6 +100,9 @@ def build_pack(col: Collection, deck_names: list[str], days_ahead: int = 1, now:
         "next_day_at": sched.day_cutoff,  # when Anki's day after `anki_today` begins
         "learn_ahead_secs": prefs.learn_ahead_secs,
         "voice": VOICE,
+        # The answers this add-on applies (1 Again, 2 Hard, 3 Good, 4 Easy). The phone only offers
+        # Hard and Easy when the list says so, so an older add-on never gets answers it can't apply.
+        "ratings": [1, 2, 3, 4],
         "blocks": deck_names,
         "review_limits": review_limits,  # per block, for the phone's fallback when no list of today arrives
         "cards": cards,
@@ -165,7 +168,7 @@ def _clip(text: str) -> dict:
 
 
 def _block_cards(col: Collection, did: int, today: int, days_ahead: int):
-    """Yield (card, kind, again_secs, good_secs, due_day) for one deck block, in play order.
+    """Yield (card, kind, scheduling states, due_day) for one deck block, in play order.
 
     due_day is the first Anki day the card can be played. New cards and learning cards that are
     due now stay playable on later days too, as in Anki (unfinished new cards come back tomorrow).
@@ -175,7 +178,7 @@ def _block_cards(col: Collection, did: int, today: int, days_ahead: int):
     for qc in queued.cards:
         card = col.get_card(qc.card.id)
         due_day = card.due if card.queue == QUEUE_TYPE_REV else today
-        yield card, _kind(card), _secs(qc.states.again), _secs(qc.states.good), due_day
+        yield card, _kind(card), qc.states, due_day
 
     # Learning cards whose timer hasn't run out yet aren't in the queue; add them with their due time.
     # Interday learning cards (steps of a day or more) due on a later day in the window come too.
@@ -190,7 +193,7 @@ def _block_cards(col: Collection, did: int, today: int, days_ahead: int):
         card = col.get_card(cid)
         states = col._backend.get_scheduling_states(cid)
         due_day = max(due, today) if queue == QUEUE_TYPE_DAY_LEARN_RELEARN else today
-        yield card, _kind(card), _secs(states.again), _secs(states.good), due_day
+        yield card, _kind(card), states, due_day
 
     if days_ahead <= 0:
         return
@@ -206,12 +209,12 @@ def _block_cards(col: Collection, did: int, today: int, days_ahead: int):
     for cid in _sort_reviews(col, list(due_days), conf, today + 1):
         card = col.get_card(cid)
         states = col._backend.get_scheduling_states(cid)
-        yield card, "review", _secs(states.again), _secs(states.good), due_days[cid]
+        yield card, "review", states, due_days[cid]
     # New cards buried today come back tomorrow too.
     for cid in col.db.list(f"select id from cards where did in ({ids}) and queue in (-2, -3) and type = 0 order by due"):
         card = col.get_card(cid)
         states = col._backend.get_scheduling_states(cid)
-        yield card, "new", _secs(states.again), _secs(states.good), today + 1
+        yield card, "new", states, today + 1
 
 
 def _review_limit(col: Collection, did: int) -> int:
@@ -290,7 +293,7 @@ def _sort_reviews(col: Collection, cids: list[int], conf: dict, on_day: int) -> 
     return [c.id for c in cards]
 
 
-def _card_entry(col, card, kind, again, good, block, deck_name, due_day, skipped) -> dict | None:
+def _card_entry(col, card, kind, states, block, deck_name, due_day, skipped) -> dict | None:
     note = card.note()
     if note.has_tag("audio-review::skip") or note.has_tag("car-review::skip"):  # ⏮⏮⏮: "doesn't work as audio"
         skipped["marked not audio-friendly"] = skipped.get("marked not audio-friendly", 0) + 1
@@ -317,8 +320,11 @@ def _card_entry(col, card, kind, again, good, block, deck_name, due_day, skipped
         "kind": kind,
         "due_day": due_day,
         "due_at": card.due if card.queue == QUEUE_TYPE_LRN else None,  # epoch secs for intraday learning
-        "again_secs": again,
-        "good_secs": good,
+        # Seconds until the card comes back after each answer (None: done for today), from Anki.
+        "again_secs": _secs(states.again),
+        "hard_secs": _secs(states.hard),
+        "good_secs": _secs(states.good),
+        "easy_secs": _secs(states.easy),
         "learn_steps": [int(m * 60) for m in conf["new"]["delays"]],
         "relearn_steps": [int(m * 60) for m in conf["lapse"]["delays"]],
         "remaining_steps": card.left % 1000 if kind == "learn" else None,

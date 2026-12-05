@@ -95,7 +95,7 @@ def _sent_line() -> str:
     ready, total = s.get("ready", 0), s.get("total", 0)
     made = s.get("made", 0)
     if not s:
-        return "<b>Nothing sent yet.</b> Press Send to phone, or sync or close Anki."
+        return "<b>Nothing sent yet.</b> Close or sync Anki, or press Send to phone."
     if state == "error":
         return (f"<b class=crb-warn>⚠ The last send stopped</b> ({_when(s.get('updated', 0))}): "
                 f"{html.escape(str(s.get('error', ''))[:160])}")
@@ -122,6 +122,17 @@ def _sent_line() -> str:
     return line + "."
 
 
+def _voice_line() -> str:
+    """The voice download, if it carries on after the setup window closed (settings.job)."""
+    from .settings import job
+
+    if not job.running:
+        return ""
+    done = f" ({round(job.fraction * 100)}%)" if job.fraction is not None else ""
+    return (f"<div class=crb-working>⏳ <b>Getting the voice ready</b>: {html.escape(job.label)}{done} "
+            + _button("voice-stop", "Stop", "Stop the download. It carries on where it stopped next time.") + "</div>")
+
+
 def _working_line() -> str:
     """While Audio Review is doing something in the background, say so plainly, with Stop."""
     if not _helper_running():
@@ -140,27 +151,22 @@ def _phone_line() -> str:
     """What the phone had picked up, as of the last time this computer looked."""
     p = _read(PHONE)
     if not p:
-        return "Phone: not checked yet. Press Check phone."
-    parts = []
+        return "Phone: not checked yet."
     if p.get("waiting"):
         mb = p.get("waiting_bytes", 0) / 1e6
-        parts.append(f"<b>hasn't downloaded {p['waiting']} audio file{'s' if p['waiting'] != 1 else ''} yet</b> "
-                     f"({mb:.0f} MB). Open Audio Review on the phone and tap Sync")
+        line = f"Phone: <b>{mb:.0f} MB of audio to download</b>. Tap Sync on the phone."
     else:
-        parts.append("<b>has everything that was sent</b>")
+        line = "Phone: <b>has everything</b>."
     if p.get("grades"):
-        parts.append(f"<b>phone answers waiting</b> (from {_when(p.get('grades_at', 0))}): Check phone applies them")
-    if p.get("have_at"):
-        parts.append(f"last took new audio {_when(p['have_at'])}")
-    return "Phone " + "; ".join(parts) + f". <span class=crb-dim>(Checked {_when(p.get('checked', 0))}.)</span>"
+        line += " <b>Answers waiting</b>: Check phone applies them."
+    return line + f" <span class=crb-dim>(Checked {_when(p.get('checked', 0))}.)</span>"
 
 
 def _auto_hint() -> str:
     """Exactly what runs without a button press."""
-    audio = ("New audio is made after Anki closes while plugged in, in a window you can stop (Settings ▸ Options)."
-             if _setting("auto_voice") else "Audio is only made when you press Make audio.")
-    return ("By itself, Audio Review only sends your card list when Anki syncs, opens or closes, if your cards "
-            f"changed: a few seconds, shown here. {audio} The phone downloads when you tap Sync.")
+    audio = ("New audio is made after Anki closes, while plugged in." if _setting("auto_voice")
+             else "New audio is made when you press Make audio.")
+    return f"Sends by itself when Anki syncs, opens or closes. {audio}"
 
 
 def _audio_label() -> str:
@@ -181,17 +187,16 @@ def _other_profile() -> str:
 
 def bar_html() -> str:
     if _other_profile():
-        body = (f"Audio Review works in the Anki profile “{html.escape(_other_profile())}” on this computer, so it "
-                "does nothing in this one: no sending, and no phone answers. One profile at a time keeps each "
-                "collection's cards and answers apart.")
+        body = (f"Audio Review is set up for the Anki profile “{html.escape(_other_profile())}”, so it does nothing "
+                "here. (One profile at a time keeps each collection's cards and answers apart.)")
         buttons = _button("this-profile", "Use Audio Review in this profile…",
                           "Send this profile's cards to the phone instead (the other profile stops sending)")
     elif not _setting("decks"):
-        body = "Choose which decks to hear as audio to get started."
+        body = "Choose the decks to hear, and connect your phone."
         buttons = _button("settings", "Set up Audio Review…", "Choose decks, set up the voice and pair your phone")
     elif not PAIRING.exists():
-        body = "No phone is paired with this computer yet."
-        buttons = _button("pair", "Pair phone…", "Show the QR code to scan with your iPhone")
+        body = "Connect your phone: scan a code with its camera."
+        buttons = _button("pair", "Connect phone…", "Show the code to scan with your phone's camera")
     else:
         body = f"{_working_line()}<div>{_sent_line()}</div><div>{_phone_line()}</div>"
         buttons = (_button("send", "Send to phone", "Send today's and tomorrow's cards that already have audio")
@@ -201,7 +206,7 @@ def bar_html() -> str:
                              "See what the phone has downloaded, and pick up its phone answers")
                    + _button("settings", "Settings…", "Audio Review settings"))
     hint = "" if _other_profile() else f'<div class="crb-hint">{_auto_hint()}</div>'
-    update = _update_line()
+    update = _update_line() + _voice_line()
     return f"""
 <div id="{BAR_ID}">
 <style>
@@ -231,7 +236,8 @@ def _signature() -> tuple:
 
     # The minute too, so "just now" and "today" stay right; and whether a job is still running.
     return (mtime(STATUS), mtime(PHONE), mtime(LOCK), LOCK.exists(), PAIRING.exists(), bool(_setting("decks")),
-            _other_profile(), mtime(updates.FOUND), bool(updates.installed_now()), int(time.time() // 60))
+            _other_profile(), mtime(updates.FOUND), bool(updates.installed_now()), _voice_line(),
+            int(time.time() // 60))
 
 
 def on_render(deck_browser, content) -> None:

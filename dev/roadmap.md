@@ -68,3 +68,8 @@
   - Test builds on GitHub Pages that the add-on offers as updates.
   - Mac and Windows checks on GitHub Actions (`tools/platform_check.py`). On the desktop, from nothing: voice setup 25 s, voice loads in 3.6 s, 1.2 s a clip on 3 threads.
   - Tester guide (`help/beta.md`).
+- **Dec 5 (later):** simpler for new users.
+  - Setup in three steps (decks, phone, done); the voice downloads by itself meanwhile, with Stop in the window and in Anki's box.
+  - Shorter Anki box and phone first screen; "Pair phone" is now "Connect phone".
+  - Phone v28: **Remote ▸ Set up my remote** asks for each action in turn, with skips. Hard and Easy from a remote (the add-on now applies ratings 2 and 4).
+  - Help rewritten: a short README, a one-page Getting started, the FAQ. It had said about 10 s of voice a card on a typical laptop; measured, it's about 4 s on the slow laptop (2 clips at 1.8 s).

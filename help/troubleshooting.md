@@ -19,6 +19,14 @@ iPhone and Android send the track buttons to whichever app played audio last. To
 - Turn off "autoplay when connected to the car" in your car, CarPlay or the music app, if it has that setting.
 - If the music app starts after you connect, tap Start in Audio Review again: it takes the buttons back.
 
+### Setting up a Bluetooth remote
+On the phone: **Remote ▸ Set up my remote**. It asks for each action in turn; press the button you want, or **Skip** the ones you don't use (many people only use Good, Again and Back a card). The last screen shows the result: **Save** keeps it, **Start over** asks again. **Back to the standard keys** (under *Keys now, and trying them*) undoes it.
+
+A remote only reaches the app while it's on screen: turn on **Keep the screen on** (walking mode does it by itself), and hold 🔒 so the phone can go in a pocket. If a press does nothing during setup, the remote may be in the wrong mode: most have a keyboard (or "Windows" / "iOS") mode; try another.
+
+### Hard and Easy
+Set up a button for them under **Remote ▸ Set up my remote**. Pressed on a question, they play the answer first; pressed on the answer, they grade the card. They need the add-on from December 2026 or newer on the computer that sent the list; with an older one, the phone ignores them.
+
 ### AirPods
 Double-tap (or press the stem twice) = ⏭. Triple-tap (or press three times) = ⏮. If your AirPods are set to something else, change it in Settings ▸ Bluetooth ▸ your AirPods.
 
@@ -40,12 +48,12 @@ Press ⏮ three times quickly while the question is playing (twice goes back to 
 
 ### The phone says "Waiting for your first audio list"
 Your computer hasn't sent anything yet. On the computer:
-1. Make sure the setup is complete: **Tools ▸ Audio Review ▸ Settings**. The **Done** step lists anything missing (decks or voice).
+1. Check the Audio Review box under your decks: it says what's missing (decks, the voice or the phone).
 2. Close Anki, or use **Tools ▸ Audio Review ▸ Send to phone**.
 3. On the phone, tap **Sync**.
 
 ### "N more cards are waiting for audio on your computer" / no audio yet
-Audio is made on your computer, and only while it's plugged in. The first time, it takes roughly 10 seconds per card on a typical laptop.
+Audio is made on your computer, and only while it's plugged in. The first time, it takes about 4 seconds a card on a slow laptop, about 1 second with an NVIDIA graphics card; after that only new cards need audio.
 - Plug the computer in and close Anki (with **Make audio by itself when I close Anki** on, the default), or use **Tools ▸ Audio Review ▸ Make audio for today and tomorrow**.
 - A small window shows progress. You can keep using the computer. If the window says *Paused: on battery*, plug in.
 - Leave the lid open while it works: closing the lid usually puts the computer to sleep.
@@ -58,7 +66,8 @@ Audio is made on your computer, and only while it's plugged in. The first time, 
 - The phone only plays cards due **today** (Anki's day starts at its "next day starts at" hour, usually 4 am).
 
 ### Voice setup failed
-- Check your internet connection and press **Try again**. Setup continues where it stopped.
+The voice downloads by itself the first time the setup window opens. If it stopped:
+- Check your internet connection and press **Try again** (at the bottom of the setup window, or in Settings ▸ Voice). It continues where it stopped.
 - It needs about 650 MB of free disk space.
 - Corporate or school computers sometimes block downloads from GitHub or PyPI; try another network.
 - Details are in `CarReview/setup.log` in your home folder. Include that file if you [report a problem](https://github.com/AnkiCardReview/audio-review/issues).
@@ -89,7 +98,7 @@ Audio Review checks every card after applying it. If Anki's result differs from 
 ## Phone and pairing
 
 ### I lost my phone, or got a new one
-On the computer: **Tools ▸ Audio Review ▸ Pair phone ▸ Make a new code**. The old phone stops working immediately, and its mailbox is deleted. Scan the new code with the new phone. Grades the old phone hadn't uploaded yet are lost.
+On the computer: **Tools ▸ Audio Review ▸ Connect phone ▸ Make a new code**. The old phone stops working immediately, and its mailbox is deleted. Scan the new code with the new phone. Grades the old phone hadn't uploaded yet are lost.
 
 ### The Home Screen icon says "Not set up yet" (iPhone)
 On iPhone, the Home Screen app keeps its own storage, separate from Safari. If you added the icon before scanning the code, delete the icon, scan the QR code again, and add to Home Screen from the page that opens.

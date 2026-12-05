@@ -1,10 +1,13 @@
 """Audio Review's setup wizard, which is also its settings window.
 
-It opens by itself the first time Anki starts with Audio Review installed, and from
-Tools ▸ Audio Review ▸ Settings (or the Config button in Tools ▸ Add-ons). The steps on the
-left can be clicked in any order; Next and Back walk through them:
+It opens by itself the first time Anki starts with Audio Review installed, as three steps:
 
-    Welcome · Decks · Options · Voice · Phone · Done
+    Choose decks · Connect your phone · Done
+
+The voice download starts by itself when it opens (shown at the bottom of the window, with
+Stop), so nobody has to find a button for it. Speed, options and more computers have sensible
+defaults and live in Tools ▸ Audio Review ▸ Settings (or the Config button in Tools ▸
+Add-ons): Decks · Voice · Phone & computers · Options.
 
 Nothing is saved until Finish/Save, except the voice setup and the phone pairing, which take
 effect straight away.
@@ -46,10 +49,13 @@ DEFAULTS = {
 }
 HELP_URL = "https://github.com/AnkiCardReview/audio-review#readme"
 TROUBLESHOOTING_URL = "https://github.com/AnkiCardReview/audio-review/blob/main/help/troubleshooting.md"
-# The first time, a guided setup through every page; afterwards, just the settings pages.
-STEPS = ["Welcome", "Decks", "Voice", "Phone", "Options", "Done"]
+# The first time, three steps; afterwards, the settings pages. Every page is built either way.
+PAGES = ["Decks", "Voice", "Phone", "Options", "Done"]
+STEPS = ["Decks", "Phone", "Done"]
 SETTINGS_STEPS = ["Decks", "Voice", "Phone", "Options"]
 NAV_NAMES = {"Phone": "Phone & computers"}
+FIRST_RUN_NAMES = {"Decks": "Choose decks", "Phone": "Connect your phone", "Done": "Done"}
+AUTO_VOICE_SETUP = True  # the first time, start the voice download when the window opens
 SETUP_GUIDE = "https://github.com/AnkiCardReview/audio-review/blob/main/help/setup.md"
 
 
@@ -175,15 +181,14 @@ class SettingsDialog(QDialog):
         self.nav = QListWidget()
         self.nav.setFixedWidth(170)
         for i, name in enumerate(self.steps, 1):
-            label = NAV_NAMES.get(name, name)
-            self.nav.addItem(f"{i}. {label}" if first_run else label)
+            self.nav.addItem(f"{i}. {FIRST_RUN_NAMES[name]}" if first_run else NAV_NAMES.get(name, name))
         outer.addWidget(self.nav)
 
         right = QVBoxLayout()
         self.pages = QStackedWidget()
-        builders = {"Welcome": self.page_welcome, "Decks": self.page_decks, "Voice": self.page_voice,
+        builders = {"Decks": self.page_decks, "Voice": self.page_voice,
                     "Phone": self.page_phone, "Options": self.page_options, "Done": self.page_done}
-        for name in STEPS:  # every page is built (the settings use their widgets); only self.steps are shown
+        for name in PAGES:  # every page is built (saving reads their widgets); only self.steps are shown
             page = QWidget()
             layout = QVBoxLayout(page)
             builders[name](layout)
@@ -193,6 +198,25 @@ class SettingsDialog(QDialog):
             scroll.setFrameShape(QFrame.Shape.NoFrame)
             self.pages.addWidget(scroll)
         right.addWidget(self.pages, 1)
+
+        # The first time: the voice download, on every step, with Stop / Try again.
+        self.footer = QFrame()
+        self.footer.setFrameShape(QFrame.Shape.StyledPanel)
+        footer = QHBoxLayout(self.footer)
+        footer.setContentsMargins(8, 4, 8, 4)
+        self.footer_text = text("")
+        footer.addWidget(self.footer_text, 1)
+        self.footer_bar = QProgressBar()
+        self.footer_bar.setFixedWidth(160)
+        self.footer_bar.setVisible(False)
+        footer.addWidget(self.footer_bar)
+        self.footer_button = QPushButton("Stop")
+        self.footer_button.setVisible(False)
+        self.footer_button.clicked.connect(self.voice_clicked)
+        footer.addWidget(self.footer_button)
+        self.footer.setVisible(first_run)
+        right.addWidget(self.footer)
+        self.auto_started = False
 
         buttons = QHBoxLayout()
         help_button = QPushButton("Help")
@@ -233,7 +257,7 @@ class SettingsDialog(QDialog):
             self.nav.setCurrentRow(index)  # calls go() again
             return
         name = self.steps[index]
-        self.pages.setCurrentIndex(STEPS.index(name))
+        self.pages.setCurrentIndex(PAGES.index(name))
         last = index == len(self.steps) - 1
         if self.first_run:
             self.back_button.setEnabled(index > 0)
@@ -249,35 +273,18 @@ class SettingsDialog(QDialog):
         elif name == "Done":
             self.fill_summary()
 
-    # ----- Welcome (first time only) -----
-    def page_welcome(self, layout: QVBoxLayout) -> None:
-        layout.addWidget(heading("Hear your Anki cards, hands-free"))
-        layout.addWidget(text(
-            "Audio Review reads your due <b>cloze</b> cards out loud on your phone: on a walk, at the gym, "
-            "doing chores or driving. Answer with your headphones, a Bluetooth remote, the screen, or your "
-            "car's steering-wheel buttons. Your answers go back into Anki through Anki's own scheduler, "
-            "exactly as if you'd pressed the buttons in Anki."))
-        layout.addSpacing(8)
-        layout.addWidget(text(
-            "<b>Setup takes about 10 minutes:</b>"
-            "<ol style='margin-top:4px'>"
-            "<li><b>Decks</b>: choose what to hear.</li>"
-            "<li><b>Voice</b>: a one-time download of the natural voice.</li>"
-            "<li><b>Phone</b>: scan a code with your phone's camera.</li>"
-            "<li><b>Options</b>: the defaults are fine.</li></ol>"))
-        layout.addWidget(text(
-            "<b>In the car, safety first:</b> set everything up and press Start <i>before</i> you drive, and "
-            "use only the steering-wheel buttons while driving.<br><br>"
-            f"Free and open source, no account needed. <a href='{SETUP_GUIDE}'>Read the setup guide</a>"))
-        layout.addStretch(1)
-
-    # ----- 2. Decks -----
+    # ----- Decks -----
     def page_decks(self, layout: QVBoxLayout) -> None:
-        layout.addWidget(heading("Decks"))
-        layout.addWidget(text(
-            "Tick the decks to hear. Subdecks come along. Your phone plays one deck at a time, top to bottom "
-            "in <b>Play order</b> (drag or use ↑ ↓ to change it). Only cloze cards are played; the rest stay "
-            "in Anki as usual."))
+        if self.first_run:
+            layout.addWidget(heading("Welcome to Audio Review"))
+            layout.addWidget(text("Your due Anki cards, read out loud on your phone. Three quick steps; the voice "
+                                  "is already downloading below."))
+            layout.addSpacing(6)
+            layout.addWidget(QLabel("<b>1. Choose the decks to hear</b>"))
+        else:
+            layout.addWidget(heading("Decks"))
+        layout.addWidget(text("Subdecks come along. They play one deck at a time, in <b>Play order</b> (drag to "
+                              "change it). Only cloze cards are read."))
         row = QHBoxLayout()
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Deck", "Due today"])
@@ -410,8 +417,8 @@ class SettingsDialog(QDialog):
     def page_voice(self, layout: QVBoxLayout) -> None:
         layout.addWidget(heading("Voice"))
         layout.addWidget(text(
-            "Audio Review reads your cards with <b>Kokoro “Heart”</b>, a natural voice that runs on this "
-            "computer: your cards are never sent anywhere to be read out."))
+            "The voice is <b>Kokoro “Heart”</b>. It runs on this computer, so your cards are never sent anywhere "
+            "to be read out."))
         layout.addSpacing(6)
         self.voice_status = text("Checking…")
         layout.addWidget(self.voice_status)
@@ -425,12 +432,11 @@ class SettingsDialog(QDialog):
         row.addStretch(1)
         layout.addLayout(row)
         layout.addWidget(small(
-            f"A one-time download of about {voice_setup.DOWNLOAD_MB} MB into a <i>CarReview</i> folder in your "
-            "home folder; nothing is installed system-wide. You can carry on with the next steps while it "
-            f"downloads. <a href='{SETUP_GUIDE}#voice'>What's downloaded</a>"))
+            f"One time, about {voice_setup.DOWNLOAD_MB} MB, into a <i>CarReview</i> folder in your home folder. "
+            f"Nothing to install yourself. <a href='{SETUP_GUIDE}#the-voice'>What's downloaded</a>"))
         layout.addSpacing(10)
 
-        speed, speed_layout = group("Speed (optional)")
+        speed, speed_layout = group("Speed")
         cores = os.cpu_count() or 4
         threads_row = QHBoxLayout()
         threads_row.addWidget(QLabel("Use"))
@@ -441,7 +447,7 @@ class SettingsDialog(QDialog):
         threads_row.addWidget(QLabel(f"of {cores} processor threads"))
         threads_row.addStretch(1)
         speed_layout.addLayout(threads_row)
-        speed_layout.addWidget(small("3 leaves the computer free while you study. More can help on a desktop."))
+        speed_layout.addWidget(small("3 leaves the computer free while you study. More helps on a desktop."))
         self.gpu_status = text("Graphics card: checking…")
         speed_layout.addWidget(self.gpu_status)
         gpu_row = QHBoxLayout()
@@ -457,7 +463,7 @@ class SettingsDialog(QDialog):
         speed_layout.addLayout(gpu_row)
         speed_layout.addWidget(small(
             f"NVIDIA cards: about 3× faster, after a one-time download of about {voice_setup.NVIDIA_DOWNLOAD_GB} GB. "
-            "If the card can't make audio, the processor is used instead. AMD and Intel cards: not yet."))
+            "AMD and Intel cards: not yet."))
         layout.addWidget(speed)
         self.cards: list[str] = []
         self.gpu_ready = False
@@ -491,6 +497,11 @@ class SettingsDialog(QDialog):
         start_voice_setup()
 
     def refresh_voice(self) -> None:
+        if (self.first_run and AUTO_VOICE_SETUP and not self.auto_started and self.engine_checked
+                and not self.engine and not job.running and not job.error and not voice_setup.supported()):
+            self.auto_started = True  # once: after Stop it waits for Try again
+            start_voice_setup()
+        self.refresh_footer()
         if job.running:
             self.voice_status.setText(f"<b>{job.label}</b>")
             self.voice_bar.setVisible(True)
@@ -521,6 +532,31 @@ class SettingsDialog(QDialog):
         else:
             self.voice_status.setText("<b>Not set up yet.</b>")
             self.voice_button.setText("Set up the voice")
+
+    def refresh_footer(self) -> None:
+        """The first time: the voice download at the bottom of every step."""
+        if not self.first_run:
+            return
+        self.footer_bar.setVisible(job.running)
+        self.footer_button.setVisible(job.running or bool(job.error))
+        if job.running:
+            self.footer_text.setText(f"<b>Getting the voice ready</b> (one time, about {voice_setup.DOWNLOAD_MB} MB): "
+                                     f"{job.label}")
+            if job.fraction is None:
+                self.footer_bar.setRange(0, 0)
+            else:
+                self.footer_bar.setRange(0, 1000)
+                self.footer_bar.setValue(int(job.fraction * 1000))
+            self.footer_button.setText("Stopping…" if job.cancel else "Stop")
+        elif job.error:
+            self.footer_text.setText(f"<span style='color:#c0392b'><b>{job.error}</b></span>")
+            self.footer_button.setText("Try again")
+        elif self.engine:
+            self.footer_text.setText("<span style='color:#27ae60'><b>✓ The voice is ready.</b></span>")
+        elif voice_setup.supported():
+            self.footer_text.setText(f"<span style='color:#c0392b'>{voice_setup.supported()}</span>")
+        else:
+            self.footer_text.setText("Checking the voice…")
 
     def refresh_gpu(self) -> None:
         nvidia = any("nvidia" in c.lower() for c in self.cards)
@@ -557,12 +593,12 @@ class SettingsDialog(QDialog):
 
     # ----- Phone & computers -----
     def page_phone(self, layout: QVBoxLayout) -> None:
-        layout.addWidget(heading("Phone & computers"))
+        layout.addWidget(heading("2. Connect your phone" if self.first_run else "Phone & computers"))
         self.phone_status = text("")
         layout.addWidget(self.phone_status)
         layout.addSpacing(4)
 
-        connect, connect_layout = group("Connect your phone")
+        connect, connect_layout = group("" if self.first_run else "Connect your phone")
         row = QHBoxLayout()
         self.qr = QLabel()
         self.qr.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -572,13 +608,18 @@ class SettingsDialog(QDialog):
         row.addWidget(text(
             "<ol style='margin-left:-20px; margin-top:0'>"
             "<li>Point your phone's <b>Camera</b> at this code and tap the link.</li>"
-            "<li><b>Add it to your Home Screen</b>.<br>iPhone: Share <b>□↑</b> ▸ Add to Home Screen.<br>"
-            "Android: <b>⋮</b> ▸ Add to Home screen.</li>"
-            "<li><b>Open Audio Review from the Home Screen.</b> It says “Paired ✓”.</li></ol>"
-            "<small>Keep this code private: it's the key to your cards. Everything is encrypted on this "
-            "computer and your phone.</small>"), 1)
+            "<li>Add it to your <b>Home Screen</b>, as the page shows, and open it from there.</li></ol>"
+            "<small>Keep this code private: it's the key to your cards.</small>"), 1)
         connect_layout.addLayout(row)
         layout.addWidget(connect)
+        if self.first_run:
+            join = QPushButton("Already use Audio Review on another computer? Join it instead…")
+            join.setFlat(True)
+            join.setStyleSheet("text-align:left; color:palette(link)")
+            join.clicked.connect(self.join_clicked)
+            layout.addWidget(join)
+            layout.addStretch(1)
+            return
 
         others, others_layout = group("Use Anki on more than one computer?")
         others_layout.addWidget(text(
@@ -623,6 +664,8 @@ class SettingsDialog(QDialog):
             return ok_line(True, f"This computer sends to the same phone as <b>{pairing['joined_from']}</b>.")
         if (HOME / "last-sent.json").exists():
             return ok_line(True, "This computer sends cards to your phone.")
+        if self.first_run:
+            return ""
         return ok_line(False, "No phone yet: scan the code below with your phone, or join a phone your other "
                               "computer already uses.")
 
@@ -638,7 +681,8 @@ class SettingsDialog(QDialog):
         from . import anki_addon
 
         if not voice_setup.helper_python().exists():
-            return False, "Set up the voice on this computer first (the Voice step): it also does the encryption."
+            return False, ("The voice isn't ready on this computer yet: it also does the encryption. Wait until it "
+                           "says “The voice is ready” (or set it up in Settings ▸ Voice), then try again.")
         QApplication.setOverrideCursor(QCursor(Qt.CursorShape.WaitCursor))
         try:
             result = anki_addon.run_helper(*args)
@@ -712,46 +756,46 @@ class SettingsDialog(QDialog):
 
     # ----- Done (first time only) -----
     def page_done(self, layout: QVBoxLayout) -> None:
-        self.done_heading = heading("You're all set")
+        self.done_heading = heading("3. You're all set")
         layout.addWidget(self.done_heading)
         self.checklist = text("")
         layout.addWidget(self.checklist)
+        layout.addSpacing(8)
+        self.summary = text("")
+        layout.addWidget(self.summary)
         row = QHBoxLayout()
-        self.prepare_button = QPushButton("Make audio for today and tomorrow now")
+        self.prepare_button = QPushButton("Make today's audio now")
         self.prepare_button.clicked.connect(self.prepare_now)
         row.addWidget(self.prepare_button)
         row.addStretch(1)
         layout.addLayout(row)
-        layout.addWidget(small("The first time this takes a while; a window shows progress and you can keep "
-                               "using the computer."))
-        layout.addSpacing(10)
-        self.summary = text("")
-        layout.addWidget(self.summary)
+        self.prepare_hint = small("")
+        layout.addWidget(self.prepare_hint)
         layout.addStretch(1)
 
     def fill_summary(self) -> None:
         decks = self.chosen_decks()
         voice_ok = bool(self.engine)
         checks = [
-            ok_line(bool(decks), f"<b>Decks</b>: {', '.join(decks)}" if decks else "<b>Decks</b>: none chosen yet (step 2)"),
-            ok_line(voice_ok, "<b>Voice</b>: ready" if voice_ok else
-                    "<b>Voice</b>: downloading… you can press Finish; it carries on" if job.running else
-                    "<b>Voice</b>: not set up yet (step 3)"),
-            ok_line(None, "<b>Phone</b>: if you scanned the code in step 4, you're connected."),
+            ok_line(bool(decks), f"<b>Decks</b>: {', '.join(decks)}" if decks else "<b>Decks</b>: none chosen yet (step 1)"),
+            ok_line(True if voice_ok else None if job.running else False, "<b>Voice</b>: ready" if voice_ok else
+                    "<b>Voice</b>: still downloading. You can press Finish: it carries on" if job.running else
+                    "<b>Voice</b>: not ready (see the bottom of this window)"),
+            ok_line(None, "<b>Phone</b>: connected if you scanned the code in step 2"),
         ]
         ready = bool(decks) and (voice_ok or job.running)
-        self.done_heading.setText(f"<h2 style='margin:0 0 4px 0'>{'You’re all set' if ready else 'Almost done'}</h2>")
+        self.done_heading.setText(f"<h2 style='margin:0 0 4px 0'>{'3. You’re all set' if ready else '3. Almost done'}</h2>")
         self.checklist.setText("".join(checks))
         self.summary.setText(
-            "<b>Every day</b><ol style='margin-top:4px'>"
-            "<li><b>Close or sync Anki</b>: your cards go to your phone"
-            + (", and new audio is made while plugged in." if self.auto_voice.isChecked()
-               else ". Press <b>Make audio for today and tomorrow</b> (under your decks) for new cards.") + "</li>"
-            "<li><b>On your phone</b>: open Audio Review, tap <b>Sync</b>, then <b>Start</b>.</li>"
-            "<li><b>Back in Anki</b>: your answers are picked up when it syncs"
-            + (" and applied." if self.auto_apply.isChecked() else ", with an <b>Apply</b> button.") + "</li></ol>"
-            f"<a href='{SETUP_GUIDE}'>Read the setup guide</a>")
+            "<b>From now on</b><br>Close or sync Anki, and your cards go to your phone (new audio is made then, "
+            "while plugged in). On the phone, tap <b>Sync</b>, then <b>Start</b>. Your answers come back the "
+            f"next time Anki syncs. <a href='{SETUP_GUIDE}'>Guide</a>")
         self.prepare_button.setEnabled(bool(decks) and voice_ok)
+        self.prepare_hint.setText(
+            "<span style='color:palette(placeholder-text)'>Or start now: the first audio takes a while, in its own "
+            "window, and you can keep using the computer.</span>" if voice_ok else
+            "<span style='color:palette(placeholder-text)'>Once the voice is ready. Or just close Anki later: "
+            "the audio is made then.</span>")
 
     def prepare_now(self) -> None:
         from . import anki_addon
@@ -818,7 +862,7 @@ def open_settings(start_at: str = "Welcome", first_run: bool = False) -> None:
         existing.activateWindow()
         return
     config = mw.addonManager.getConfig(__name__) or {}
-    if not first_run and start_at == "Welcome":
+    if start_at == "Welcome":
         start_at = "Decks"
     dialog = SettingsDialog(config, DEFAULTS, first_run=first_run, start_at=start_at)
     dialog.show()  # not modal, so Anki stays usable while the voice downloads

@@ -40,6 +40,7 @@
   .stat:last-child { border-bottom: none; }
   .stat span { color: var(--muted); }
   .stat b { font-weight: 600; text-align: right; }
+  .stat b .ok { color: var(--good); } .stat b .bad { color: var(--again); }
   input.secs { width: 4.2em; font: inherit; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 2px 6px; }
   .hint { font-size: 14px; margin: 2px 0 8px; }
   .ok { color: var(--good); } .warn { color: var(--warnc); } .bad { color: var(--again); }
@@ -154,6 +155,12 @@
   button.key.add { color: var(--accent); background: transparent; border-style: dashed; }
   .key-test { background: var(--panel2); border: 1px dashed var(--border); border-radius: 12px; padding: 14px; text-align: center; color: var(--muted); margin: 8px 0; }
   .key-test.used { border-style: solid; border-color: var(--good); color: var(--text); }
+  .rs-title { font-size: 22px; font-weight: 700; color: var(--text); margin: 4px 0; }
+  #rs-heard { font-size: 18px; padding: 22px 14px; }
+  .rs-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+  .rs-buttons button { flex: 1 1 30%; width: auto; }
+  .rs-buttons button.primary { font-size: 18px; padding: 12px; }
+  #rs-summary .stat b.off { color: var(--muted); font-weight: 400; }
   .key-test b { color: var(--text); font-size: 20px; }
 </style>
 </head>
@@ -162,50 +169,41 @@
   <!-- Not paired yet -->
   <section id="unpaired" class="hidden">
     <h1>Audio Review</h1>
-    <p>Your due Anki cards, read out loud. Review hands-free on a walk, at the gym, doing chores or driving: answer with your headphones, a Bluetooth remote, the screen, or your car's steering-wheel buttons.</p>
+    <p>Your due Anki cards, read out loud, so you can review hands-free.</p>
     <div class="panel">
       <p><b style="color: var(--text)">To connect this phone</b></p>
       <ol class="steps">
-        <li>On your computer, install the <b>Audio Review</b> add-on in Anki (<a href="https://github.com/AnkiCardReview/audio-review#readme">how</a>).</li>
-        <li>In Anki: <b>Tools ▸ Audio Review ▸ Pair phone</b>. A QR code appears.</li>
+        <li>Install the <b>Audio Review</b> add-on in Anki on your computer (<a href="https://github.com/AnkiCardReview/audio-review/blob/main/help/setup.md">how</a>). Its setup window shows a QR code.</li>
         <li>Point this phone's <b>Camera</b> at the code and tap the link.</li>
       </ol>
-      <p>No account or app store needed.</p>
+      <p>Already set up? In Anki: <b>Tools ▸ Audio Review ▸ Connect phone</b> shows the code again.</p>
     </div>
     <div class="panel">
       <p><b style="color: var(--text)">Opened from your Home Screen and seeing this?</b></p>
-      <p>The icon was added before pairing. Delete the icon, scan the QR code again, and add to the Home Screen from the page that opens.</p>
+      <p>The icon was added before scanning. Delete it, scan the code again, and add it to the Home Screen from the page that opens.</p>
     </div>
     <p class="links"><a href="https://github.com/AnkiCardReview/audio-review/blob/main/help/how-it-works.md">How it works</a> · <a href="https://github.com/AnkiCardReview/audio-review/blob/main/PRIVACY.md">Privacy</a> · <a href="test.html#practice">Try it with sample cards</a></p>
   </section>
 
   <!-- First run in the app: how the buttons work, and safety -->
   <section id="intro" class="hidden">
-    <h1>Before you start</h1>
+    <h1>How to answer</h1>
     <div class="panel">
-      <p><b style="color: var(--text)">How to answer</b></p>
-      <div class="stat"><span>⏭ Next track</span><b>Hear the answer</b></div>
-      <div class="stat"><span>⏭ again</span><b class="ok">Good</b></div>
-      <div class="stat"><span>⏮ Previous track</span><b class="bad">Again</b></div>
-      <div class="stat"><span>⏮ before the answer</span><b>Repeat the question</b></div>
-      <div class="stat"><span>⏮⏮ on a question</span><b>Go back a card (from its question)</b></div>
-      <div class="stat"><span>⏮⏮⏮ on a question</span><b>Skip: doesn't work as audio</b></div>
-      <p>Works with AirPods (double-tap = ⏭, triple-tap = ⏮), most Bluetooth headphones, the ⏮ ⏭ controls on the lock screen, and steering-wheel buttons. With the screen on you can also use walking mode's big buttons or a Bluetooth remote (Remote keys, on the home screen). Nothing plays on its own: after a question it waits as long as you like. After you grade a card the next question starts straight away, and the voice says when a deck is done.</p>
-    </div>
-    <div class="panel">
-      <p><b style="color: var(--text)">Each session</b></p>
-      <ol class="steps">
-        <li>Open Audio Review before you go (on Wi-Fi if you can) so it downloads the latest cards.</li>
-        <li>Connect your headphones or the car's Bluetooth. <b>Close Spotify or other music apps</b>, or they may take over the buttons.</li>
-        <li>Tap <b>Start</b>, then lock the phone or, for a remote, hold 🔒 to lock the screen, and put it away.</li>
-        <li>Tap <b>Stop</b> when you're done. Anki on your computer picks up your answers at its next sync and applies them.</li>
-      </ol>
+      <div class="stat"><span>⏭ Next track</span><b>Hear the answer, then <span class="ok">Good</span></b></div>
+      <div class="stat"><span>⏮ Previous track</span><b><span class="bad">Again</span> (on a question: hear it again)</b></div>
+      <p>From headphones, AirPods, the lock screen or steering-wheel buttons. Using a remote? Set it up under <b>Remote</b> on the home screen.</p>
+      <details>
+        <summary>All the buttons</summary>
+        <div class="stat"><span>⏮⏮ on a question</span><b>Back a card</b></div>
+        <div class="stat"><span>⏮⏮⏮ on a question</span><b>Skip: doesn't work as audio</b></div>
+        <div class="stat"><span>AirPods</span><b>Double-tap ⏭, triple-tap ⏮</b></div>
+        <p>Nothing plays on its own: after a question it waits for you. Close Spotify and other music apps first, or they may take the buttons.</p>
+      </details>
     </div>
     <div class="panel" style="border-color: #f5c451">
-      <p><b class="warn">Safety in the car</b></p>
-      <p>Set everything up and tap Start <b>before</b> you move. While driving, use only the steering-wheel buttons, and never look at or touch the phone. If a card needs thought, let it wait; the road comes first. Follow your local laws on phone use while driving.</p>
+      <p><b class="warn">In the car:</b> tap Start <b>before</b> you drive, then use only the steering-wheel buttons. Never look at or touch the phone while driving.</p>
     </div>
-    <button id="intro-done" class="primary">I understand</button>
+    <button id="intro-done" class="primary">Got it</button>
     <p class="links"><a href="test.html#practice">Practise with 4 sample cards first</a></p>
   </section>
 
@@ -257,12 +255,40 @@
       <p class="hint">Counts from the end of the question. Press ⏭ or ⏮ sooner and they work as usual. You still grade every card yourself.</p>
     </div>
     <details class="panel" id="keys-panel">
-      <summary>Remote keys</summary>
-      <p class="hint">For a Bluetooth remote, page turner, keyboard, or a game controller in keyboard mode (like the 8BitDo Zero 2). Tap <b>+ Add</b>, then press the button on your remote. Tap a key to remove it. Keys only reach the app while it's on screen, so turn on <b>Keep the screen on</b> (walking mode does it by itself).</p>
-      <p class="hint"><b>Try your remote:</b> connect it to this phone (Settings ▸ Bluetooth; a controller like the 8BitDo goes in the same keyboard mode you use with Anki), keep this section open, and press its buttons.</p>
-      <div id="key-test" class="key-test">Press a button on your remote…</div>
-      <div id="key-rows"></div>
-      <button id="keys-reset">Reset to the standard keys</button>
+      <summary>Remote</summary>
+      <div id="keys-main">
+        <p class="hint">For a Bluetooth remote, page turner, keyboard, or a game controller in keyboard mode (like the 8BitDo Zero 2). Connect it in the phone's Settings ▸ Bluetooth first. Headphone and steering-wheel buttons (⏭ ⏮) need no setup.</p>
+        <button id="remote-setup-start" class="primary">Set up my remote</button>
+        <p class="hint">It asks for each action in turn: press the button you want for it, or skip it. Keys reach the app only while it's on screen, so turn on <b>Keep the screen on</b> (walking mode does it by itself).</p>
+        <details id="keys-now">
+          <summary>Keys now, and trying them</summary>
+          <div id="key-test" class="key-test">Press a button on your remote…</div>
+          <div id="key-rows"></div>
+          <button id="keys-reset">Back to the standard keys</button>
+        </details>
+      </div>
+      <div id="remote-setup" class="hidden">
+        <p class="hint" id="rs-step"></p>
+        <p class="rs-title" id="rs-title"></p>
+        <p id="rs-hint"></p>
+        <div id="rs-heard" class="key-test">Waiting for a press…</div>
+        <p class="hint hidden" id="rs-nothing">Nothing yet? Check that the remote is connected (Settings ▸ Bluetooth) and in keyboard mode. If it only sends ⏭ ⏮ like headphones, it already works without setup.</p>
+        <div class="rs-buttons">
+          <button id="rs-skip">I don't use this</button>
+          <button id="rs-back">Back</button>
+          <button id="rs-cancel">Cancel</button>
+        </div>
+      </div>
+      <div id="remote-done" class="hidden">
+        <p class="rs-title">Your remote</p>
+        <div id="rs-summary"></div>
+        <p class="hint hidden" id="rs-no-forward">Without a button for <b>Answer, then Good</b>, the remote can't move on to the next card.</p>
+        <div class="rs-buttons">
+          <button id="rs-save" class="primary">Save</button>
+          <button id="rs-again">Start over</button>
+          <button id="rs-done-cancel">Cancel</button>
+        </div>
+      </div>
     </details>
     <details class="panel">
       <summary>Storage</summary>
@@ -327,6 +353,6 @@
     <p class="hint d-help">Hold 🔒 to lock the screen for your pocket: your remote and headphone buttons keep working.<br>Headphones or steering wheel: ⏭ answer, ⏭ again = Good, ⏮ = Again.<br>On a question: ⏮ repeats it, ⏮⏮ goes back a card, ⏮⏮⏮ skips it.<br>In a car, press about once a second; most cars drop faster presses.</p>
   </section>
 </main>
-<script src="app.js?v=27"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>

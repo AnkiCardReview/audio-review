@@ -11,7 +11,7 @@
   // A local test relay can be set on a localhost page only (tools: wrangler dev).
   const RELAY = (location.hostname === 'localhost' && localStorage.getItem('relayUrl'))
     || 'https://car-review-relay.ankicardreview.workers.dev/v1';
-  const APP_VERSION = 27; // also in index.html (app.js?v=); sent with grades so problems can be traced
+  const APP_VERSION = 28; // also in index.html (app.js?v=); sent with grades so problems can be traced
   // Audio kept on the phone (Storage ▸ Keep up to; 0 = no limit): the oldest-used clips go first.
   const audioCap = () => { const mb = Number(localStorage.getItem('audioLimit') || 1000); return mb > 0 ? mb * 1e6 : Infinity; };
   const BIG_DOWNLOAD = 50e6;   // ask first before downloading more audio than this at once
@@ -345,20 +345,22 @@
     let delay = null; // seconds until it comes back, or null when done for today
     if (own) {
       if (rating === 1) { own.idx = 0; delay = own.steps[0] ?? null; }
+      else if (rating === 2) delay = own.steps[own.idx] ?? null; // Hard: the same step again
+      else if (rating === 4) delay = null; // Easy: done for today
       else if (own.idx + 1 < own.steps.length) { own.idx += 1; delay = own.steps[own.idx]; }
       if (delay !== null) own.due = t + delay * 1000;
     } else {
-      // First answer today: Anki itself worked out what Again and Good do when the list was made.
-      delay = rating === 1 ? card.again_secs : card.good_secs;
+      // First answer today: Anki itself worked out what each button does when the list was made.
+      delay = { 1: card.again_secs, 2: card.hard_secs, 3: card.good_secs, 4: card.easy_secs }[rating];
       if (delay !== null && delay !== undefined) {
         let steps;
         let idx;
         if (card.kind === 'review') { steps = card.relearn_steps; idx = 0; }
-        else if (card.kind === 'new') { steps = card.learn_steps; idx = rating === 1 ? 0 : 1; }
+        else if (card.kind === 'new') { steps = card.learn_steps; idx = rating <= 2 ? 0 : 1; }
         else {
           steps = card.is_relearning ? card.relearn_steps : card.learn_steps;
           const current = Math.max(0, steps.length - (card.remaining_steps || 1));
-          idx = rating === 1 ? 0 : current + 1;
+          idx = rating === 1 ? 0 : rating === 2 ? current : current + 1;
         }
         state.learning[card.cid] = { steps, idx, due: t + delay * 1000 };
       } else {
@@ -373,7 +375,7 @@
     if (driving && session) session.end = t;
     saveState();
     saveDay();
-    log(`${rating === 1 ? 'Again' : rating === 3 ? 'Good' : 'Skip'} ${card.cid}${delay ? ` (back in ${Math.round(delay / 60)} min)` : ''}`);
+    log(`${['Skip', 'Again', 'Hard', 'Good', 'Easy'][rating] || 'Skip'} ${card.cid}${delay ? ` (back in ${Math.round(delay / 60)} min)` : ''}`);
   }
 
   function skip(card) {
@@ -1401,29 +1403,44 @@
   $('lock-hold').addEventListener('pointerdown', () => locked && dimLockSoon());
 
   // Keys from a Bluetooth remote, page turner, keyboard, or a controller in keyboard mode (like
-  // the 8BitDo Zero 2). Each action can have several keys, changed under Remote keys on the home
-  // screen. Phones only pass keys to the app on screen, so the screen has to stay on.
+  // the 8BitDo Zero 2). Each action can have several keys. "Set up my remote" (under Remote on the
+  // home screen) asks for each action in turn; "Keys now" lists and changes them one by one.
+  // Phones only pass keys to the app on screen, so the screen has to stay on.
   const KEY_ACTIONS = [
-    ['forward', 'Show answer, then Good'],
-    ['again', 'Again (on a question: hear it again)'],
-    ['back', 'Back a card'],
-    ['repeat', 'Hear it again'],
-    ['lock', 'Lock or unlock the screen'],
+    ['forward', 'Answer, then Good', 'Press the button you want for hearing the answer. Pressed again on the answer, it means Good.'],
+    ['again', 'Again', 'Press the button you want for Again. On a question, it plays the question again.'],
+    ['back', 'Back a card', 'Press the button you want for going back to the card before.'],
+    ['repeat', 'Hear it again', 'Press the button you want for hearing the question or answer again, without grading.'],
+    ['hard', 'Hard', 'Press the button you want for Hard. On a question, it plays the answer first. Many people only use Again and Good.'],
+    ['easy', 'Easy', 'Press the button you want for Easy. On a question, it plays the answer first.'],
+    ['lock', 'Lock the screen', 'Press the button you want for locking and unlocking the screen, so the phone can go in a pocket.'],
   ];
-  const DEFAULT_KEYS = { forward: ['g', ' ', 'arrowright', 'pagedown', 'enter'], again: ['j', '1', 'arrowleft', 'pageup'], back: ['k', 'z', 'backspace'], repeat: ['h', 'r'], lock: ['l'] };
-  const KEY_DO = { forward, again: leftAction, back: backACard, repeat: repeatAction, lock: toggleLock };
+  const DEFAULT_KEYS = { forward: ['g', ' ', 'arrowright', 'pagedown', 'enter'], again: ['j', '1', 'arrowleft', 'pageup'], back: ['k', 'z', 'backspace'], repeat: ['h', 'r'], hard: [], easy: [], lock: ['l'] };
+  // Hard and Easy only when the computer that made the list can apply them (add-on from December 2026).
+  const canGrade = (rating) => (list?.ratings || rawList?.ratings || [1, 3]).includes(rating);
+  const actionsInUse = () => KEY_ACTIONS.filter(([a]) => (a !== 'hard' || canGrade(2)) && (a !== 'easy' || canGrade(4)));
+  function gradeAs(rating) {
+    return () => {
+      if (!canGrade(rating)) return;
+      markPress('f');
+      if (stage === 'question') reveal();
+      else if (stage === 'answer') grade(rating);
+    };
+  }
+  const KEY_DO = { forward, again: leftAction, back: backACard, repeat: repeatAction, hard: gradeAs(2), easy: gradeAs(4), lock: toggleLock };
   let keyMap = (() => {
     try { return { ...DEFAULT_KEYS, ...JSON.parse(localStorage.getItem('keys') || '{}') }; } catch { return { ...DEFAULT_KEYS }; }
   })();
   let capturing = null; // the action waiting for its new key
   const keyName = (k) => ({ ' ': 'Space', arrowright: '→', arrowleft: '←', arrowup: '↑', arrowdown: '↓', pagedown: 'Page Down',
-    pageup: 'Page Up', enter: 'Enter', backspace: 'Backspace' }[k] || (k.length === 1 ? k.toUpperCase() : k));
+    pageup: 'Page Up', enter: 'Enter', backspace: 'Backspace', escape: 'Esc' }[k] || (k.length === 1 ? k.toUpperCase() : k));
+  const actionLabel = (a) => KEY_ACTIONS.find(([x]) => x === a)[1];
   function saveKeys() {
     try { localStorage.setItem('keys', JSON.stringify(keyMap)); } catch { /* the defaults still work */ }
     renderKeys();
   }
   function renderKeys() {
-    $('key-rows').innerHTML = KEY_ACTIONS.map(([action, label]) => `<div class="keyrow"><span>${esc(label)}</span><div class="keys">${
+    $('key-rows').innerHTML = actionsInUse().map(([action, label]) => `<div class="keyrow"><span>${esc(label)}</span><div class="keys">${
       keyMap[action].map((k) => `<button class="key" data-action="${action}" data-key="${esc(k)}" title="Remove">${esc(keyName(k))} ×</button>`).join('')
     }<button class="key add" data-add="${action}">${capturing === action ? 'Press a key…' : '+ Add'}</button></div></div>`).join('');
   }
@@ -1435,8 +1452,82 @@
     saveKeys();
   });
   $('keys-reset').addEventListener('click', () => { keyMap = { ...DEFAULT_KEYS }; capturing = null; saveKeys(); });
+  $('keys-panel').addEventListener('toggle', () => { if (!$('keys-panel').open) closeRemoteSetup(); renderKeys(); });
+
+  // "Set up my remote": one action at a time, press its button or skip it, then Save.
+  let setup = null; // { steps: [[action, label, hint]], i, keys: {action: key|null}, timer }
+  function showSetupPart(part) {
+    for (const id of ['keys-main', 'remote-setup', 'remote-done']) $(id).classList.toggle('hidden', id !== part);
+  }
+  function startRemoteSetup() {
+    capturing = null;
+    setup = { steps: actionsInUse(), i: 0, keys: {}, timer: null };
+    showSetupPart('remote-setup');
+    showSetupStep();
+  }
+  function showSetupStep() {
+    clearTimeout(setup.timer);
+    if (setup.i >= setup.steps.length) { showSetupSummary(); return; }
+    const [, label, hint] = setup.steps[setup.i];
+    $('rs-step').textContent = `Step ${setup.i + 1} of ${setup.steps.length}`;
+    $('rs-title').textContent = label;
+    $('rs-hint').textContent = hint;
+    $('rs-heard').textContent = 'Waiting for a press…';
+    $('rs-heard').classList.remove('used');
+    $('rs-back').disabled = setup.i === 0;
+    $('rs-nothing').classList.add('hidden');
+    setup.timer = setTimeout(() => $('rs-nothing').classList.remove('hidden'), 10000);
+  }
+  function setupKey(k) {
+    if (setup.done) return;
+    const [action] = setup.steps[setup.i];
+    const taken = Object.keys(setup.keys).find((a) => a !== action && setup.keys[a] === k);
+    if (taken) {
+      $('rs-heard').innerHTML = `<b>${esc(keyName(k))}</b> is already ${esc(actionLabel(taken))}. Press another button, or tap “I don't use this”.`;
+      $('rs-heard').classList.remove('used');
+      return;
+    }
+    setup.keys[action] = k;
+    $('rs-heard').innerHTML = `✓ <b>${esc(keyName(k))}</b>`;
+    $('rs-heard').classList.add('used');
+    setup.done = true; // ignore more presses until the next step shows
+    setTimeout(() => { if (!setup) return; setup.done = false; setup.i += 1; showSetupStep(); }, 700);
+  }
+  function showSetupSummary() {
+    showSetupPart('remote-done');
+    $('rs-summary').innerHTML = setup.steps.map(([a, label]) => `<div class="stat"><span>${esc(label)}</span>${
+      setup.keys[a] ? `<b>${esc(keyName(setup.keys[a]))}</b>` : '<b class="off">Not used</b>'}</div>`).join('');
+    $('rs-no-forward').classList.toggle('hidden', !!setup.keys.forward);
+  }
+  function closeRemoteSetup() {
+    if (setup) clearTimeout(setup.timer);
+    setup = null;
+    showSetupPart('keys-main');
+  }
+  $('remote-setup-start').addEventListener('click', startRemoteSetup);
+  $('rs-skip').addEventListener('click', () => { if (!setup || setup.done) return; delete setup.keys[setup.steps[setup.i][0]]; setup.i += 1; showSetupStep(); });
+  $('rs-back').addEventListener('click', () => { if (!setup || setup.i === 0) return; setup.i -= 1; showSetupStep(); });
+  $('rs-cancel').addEventListener('click', closeRemoteSetup);
+  $('rs-done-cancel').addEventListener('click', closeRemoteSetup);
+  $('rs-again').addEventListener('click', startRemoteSetup);
+  $('rs-save').addEventListener('click', () => {
+    // The remote's buttons replace the keys of every action asked about; Hard and Easy stay as
+    // they were when the list doesn't offer them yet.
+    for (const [a] of setup.steps) keyMap[a] = setup.keys[a] ? [setup.keys[a]] : [];
+    closeRemoteSetup();
+    saveKeys();
+    $('keys-now').open = true;
+    log(`remote set up: ${Object.entries(keyMap).filter(([, ks]) => ks.length).map(([a, ks]) => `${a} ${ks.join('/')}`).join(', ')}`);
+  });
+
   document.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
+    if (setup && !$('remote-setup').classList.contains('hidden')) {
+      if (e.repeat || ['shift', 'control', 'alt', 'meta', 'unidentified'].includes(k)) return;
+      e.preventDefault();
+      setupKey(k);
+      return;
+    }
     if (capturing) {
       e.preventDefault();
       if (k !== 'escape') { // Esc cancels
@@ -1447,12 +1538,12 @@
       saveKeys();
       return;
     }
-    const action = Object.keys(keyMap).find((a) => keyMap[a].includes(k));
-    // Trying a remote: with Remote keys open (and no session), show what each button sends and
-    // what it would do, without doing it.
+    const action = actionsInUse().map(([a]) => a).find((a) => keyMap[a].includes(k));
+    // Trying a remote: with Remote open (and no session), show what each button sends and what
+    // it would do, without doing it.
     if (!driving && $('keys-panel').open) {
       if (action || k.length === 1 || /^(arrow|page|enter|backspace|escape|tab|home|end|f\d)/.test(k)) e.preventDefault();
-      const label = action ? KEY_ACTIONS.find(([a]) => a === action)[1] : 'not used (tap + Add next to an action to use it)';
+      const label = action ? actionLabel(action) : 'not used (Set up my remote, or + Add, to use it)';
       $('key-test').innerHTML = `<b>${esc(keyName(k))}</b> → ${esc(label)}`;
       $('key-test').classList.toggle('used', !!action);
       return;

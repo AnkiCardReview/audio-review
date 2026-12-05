@@ -16,7 +16,7 @@ Anki's main screen has an Audio Review bar (main_bar.py): what was last sent and
 picked up, what's running now (with Stop), and Send to phone, Make audio for today and tomorrow, Check phone and Settings buttons.
 
 Tools ▸ Audio Review menu: Settings, Send to phone, Make audio for today and tomorrow, Make audio for whole decks,
-Apply phone answers, Pair phone, Status, Audio stats, Help.
+Apply phone answers, Connect phone, Status, Audio stats, Help.
 """
 
 from __future__ import annotations
@@ -191,6 +191,13 @@ def remember_settings() -> None:
 def audio_label(days_ahead: int) -> str:
     """The button that makes the audio, by hand: 'Make audio for today and tomorrow'."""
     return "Make audio for today and tomorrow" if days_ahead == 1 else f"Make audio for the next {days_ahead + 1} days"
+
+
+def stop_voice_setup() -> None:
+    """The box's Stop for the voice download (it carries on from there next time)."""
+    from .settings import job
+
+    job.cancel = True
 
 
 def stop_running() -> None:
@@ -537,13 +544,18 @@ def apply_car_grades() -> None:
 
 
 def confirm_apply(plan: Plan, names: list[str], then=None, on_cancel=None) -> None:
-    goods = sum(1 for c in plan.cards for g in c.grades if g["rating"] == 3)
-    agains = plan.grade_count - goods
+    from collections import Counter
+
+    from .apply import LABELS
+
+    counts = Counter(LABELS[g["rating"]] for c in plan.cards for g in c.grades)
+    summary = ", ".join(f"{counts[label]} {label}" for label in ("Good", "Again", "Hard", "Easy") if counts[label]
+                        or label in ("Good", "Again"))
 
     dialog = QDialog(mw)
     dialog.setWindowTitle("Audio Review: apply phone answers")
     layout = QVBoxLayout(dialog)
-    lines = [f"<b>{plan.grade_count} answers from the phone for {len(plan.cards)} cards</b> ({goods} Good, {agains} Again)."]
+    lines = [f"<b>{plan.grade_count} answers from the phone for {len(plan.cards)} cards</b> ({summary})."]
     if plan.skip_tags:
         lines.append(f"{len(plan.skip_tags)} card(s) you skipped as not audio-friendly will be tagged "
                      "<i>audio-review::skip</i> and left out of future audio lists.")
@@ -606,7 +618,8 @@ def apply_now(plan: Plan, names: list[str], allow_late: bool, then=None) -> None
     def done(_changes) -> None:
         r = report_box["report"]
         summary = [f"Applied {sum(r.applied.values())} phone answers to {r.cards} cards "
-                   f"({r.applied.get('Good', 0)} Good, {r.applied.get('Again', 0)} Again)."]
+                   "(" + ", ".join(f"{r.applied.get(label, 0)} {label}" for label in ("Good", "Again", "Hard", "Easy")
+                                   if r.applied.get(label) or label in ("Good", "Again")) + ")."]
         if r.tagged:
             summary.append(f"Tagged {r.tagged} card(s) as not audio-friendly.")
         if r.skipped:
@@ -728,7 +741,7 @@ def install_update() -> None:
     mw.taskman.with_progress(lambda: updates.download(latest), done, label="Downloading the Audio Review update…")
 
 
-# ---------- Pair phone ----------
+# ---------- Connect phone ----------
 
 def pair_phone() -> None:
     if not other_profile():
@@ -790,7 +803,7 @@ def setup() -> None:
                       (audio_label(days), prepare_audio),
                       ("Make audio for whole decks…", prepare_whole_decks),
                       ("Apply phone answers…", apply_car_grades),
-                      ("Pair phone…", pair_phone),
+                      ("Connect phone…", pair_phone),
                       ("Status", show_status),
                       ("Audio stats", show_stats),
                       (None, None),
@@ -811,7 +824,7 @@ def setup() -> None:
     gui_hooks.state_did_change.append(on_state_change)
     main_bar.setup({"send": send_to_car, "prepare": prepare_audio, "check": apply_car_grades, "stop": stop_running,
                     "settings": open_settings_menu, "pair": pair_phone, "this-profile": use_in_this_profile,
-                    "update": install_update}, setting)
+                    "update": install_update, "voice-stop": stop_voice_setup}, setting)
     # No timer: like Anki itself, Audio Review syncs when Anki syncs, opens and closes, so a laptop
     # left open all day makes no requests in between.
 
