@@ -23,6 +23,8 @@
 | Slow laptop | ONNX, 3 threads (what setup installs; 8 threads no faster) | 1.8 |
 | Desktop | ONNX, processor | ~1 |
 | Desktop | NVIDIA (CUDA) | ~0.37 (about 970 clips in 6 minutes) |
+| GitHub's Mac (Apple silicon, 3 cores) | ONNX, 3 threads | 1.8 (voice loads in 4 s; setup from nothing 23 s) |
+| GitHub's Windows (4 cores) | ONNX, 3 threads | 2.0 (setup from nothing 32 s) |
 
 **Real use:**
 - Heavy users answer 250–400 cards a session.

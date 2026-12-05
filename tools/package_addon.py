@@ -51,7 +51,8 @@ def commit_time() -> int:
 
 def files() -> list[Path]:
     found = []
-    for path in sorted(SOURCE.rglob("*")):
+    # Sorted by name as text: Windows sorts paths ignoring case, a Mac doesn't (LICENSE vs __init__.py).
+    for path in sorted(SOURCE.rglob("*"), key=lambda p: p.relative_to(SOURCE).as_posix()):
         rel = path.relative_to(SOURCE)
         if path.is_dir() or any(p in SKIP_DIRS for p in rel.parts):
             continue
