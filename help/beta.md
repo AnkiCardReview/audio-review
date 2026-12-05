@@ -2,10 +2,20 @@
 
 Thanks for trying Audio Review before it's on AnkiWeb. To install and set it up, follow [Getting started](setup.md). This page is what's different for testers.
 
+## Before you start
+- **One person per computer.** Two people sharing a computer can't both use it, even with separate Anki profiles: Audio Review works in one profile per computer and does nothing in the others. One of you can use it there.
+- **One phone.** Each person connects one phone. Two computers (say a laptop and a desktop) can send to the same phone.
+- **Open Anki on your computer most days.** The phone gets new cards only when Anki opens, syncs or closes. Each send covers today and tomorrow, so the phone runs out after a day or two without Anki.
+- **Cloze cards you've already started**, in English. New cards and other card types stay in Anki as usual.
+- **The first audio takes a while.** It's made on your computer, about 2 clips a card, only while it's plugged in. Measured: about 6 minutes per 100 cards on a slow laptop, 3–4 minutes on a fast desktop, under 2 minutes with an NVIDIA graphics card. After that only new cards need audio. Keep the lid open while it works.
+- **Your answers change your Anki schedule,** through Anki's own scheduler, as if you'd pressed the buttons in Anki. The first time, leave *Apply my phone answers without asking* off (Settings ▸ Options) so you see what each batch will do. Anki makes a backup first, and **Edit ▸ Undo** reverts the lot.
+- **In the car:** set up and tap Start before you drive, then use only the steering-wheel buttons. Never look at or touch the phone while driving.
+
 ## What's tested
 - **Windows + iPhone:** used every day.
-- **Mac:** each new version is set up and run automatically on an Apple-silicon Mac on GitHub before it reaches you (voice setup, making audio, the next day's list, two computers). Nobody uses it on a Mac day to day yet, so tell us how it goes. Intel Macs aren't checked.
-- **Android and Linux:** should work, not tested.
+- **Mac:** each new version is set up and run automatically on an Apple-silicon Mac on GitHub before it reaches you (voice setup, making audio, the next day's list, two computers). Nobody uses it on a Mac day to day yet, so tell us how it goes, especially the progress window and whether the Mac stays awake while it makes audio. Intel Macs aren't checked.
+- **Android:** should work, not tested yet. Please check the headphone buttons, adding it to the Home screen, and that it keeps playing with the screen locked.
+- **Linux:** should work, not tested.
 - **Anki 24.11 or newer.** About 650 MB of disk space.
 
 ## Updates
@@ -13,8 +23,7 @@ New test builds come often. The **Audio Review** box under your decks says **An 
 
 ## Keep your cards yours
 - **Your QR code is a key.** Anyone who scans it can see your cards and send answers to your Anki. Don't share screenshots of it or the link it opens. If it gets out: Tools ▸ Audio Review ▸ Connect phone ▸ *Make a new code*, then scan again.
-- **One Anki profile per computer,** and one person per computer for now.
-- The first time, leave *Apply my phone answers without asking* off, so you see what each batch will do. Anki makes a backup before applying, and **Edit ▸ Undo** reverts the lot.
+- Your cards are encrypted on your computer and phone; the mailbox in between only ever holds scrambled bytes, for at most 3 days. Nobody else, including whoever runs Audio Review, can read them. See [Privacy](../PRIVACY.md).
 
 ## When something's off
 Please send:
