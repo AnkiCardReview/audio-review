@@ -21,10 +21,10 @@
 //
 // Problem reports (from Report a problem in Anki and on the phone), the one thing here that isn't
 // encrypted by the user's devices: the user writes it and sees everything it holds before sending.
-//   POST   /v1/report               send a report (a JSON object, at most 300 KB)
+//   POST   /v1/report               send a report (a JSON object, at most 100 KB)
 //   GET    /v1/report?after=<id>    read reports      (header X-Admin-Key: the REPORTS_KEY secret)
 //   DELETE /v1/report?upto=<id>     delete read ones  (header X-Admin-Key)
-// Each sender may send 20 a day and everyone together 300 a day; reports are deleted after 30
+// Each sender may send 20 a day and everyone together 100 a day; reports are deleted after 30
 // days. Without the REPORTS_KEY secret nobody can read them, and reading answers 404.
 //
 // D1's free plan allows 5 million rows read a day for everyone together, so every request
@@ -40,9 +40,9 @@ const MAX_DAY_WRITES = 600; // uploads and deletes per box per UTC day; a normal
 const MAX_BATCH = 90; // names in one batch delete (D1 allows 100 values per query, the box is one)
 const KEEP_MS = 3 * 24 * 60 * 60 * 1000;
 const BOX = /^[0-9a-f]{64}$/;
-const MAX_REPORT_BYTES = 300_000;
+const MAX_REPORT_BYTES = 100_000;
 const MAX_REPORTS_PER_SENDER = 20; // a day
-const MAX_REPORTS_PER_DAY = 300; // everyone together
+const MAX_REPORTS_PER_DAY = 100; // everyone together: at most 100 x 100 KB x 30 days = 300 MB, under D1's free 500 MB
 const REPORT_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 const NAME = /^[a-z0-9][a-z0-9/_.-]{0,127}$/;
 

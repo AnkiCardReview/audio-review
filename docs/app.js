@@ -11,7 +11,7 @@
   // A local test relay can be set on a localhost page only (tools: wrangler dev).
   const RELAY = (location.hostname === 'localhost' && localStorage.getItem('relayUrl'))
     || 'https://car-review-relay.ankicardreview.workers.dev/v1';
-  const APP_VERSION = 30; // also in index.html (app.js?v=); sent with grades so problems can be traced
+  const APP_VERSION = 31; // also in index.html (app.js?v=); sent with grades so problems can be traced
   // Audio kept on the phone (Storage ▸ Keep up to; 0 = no limit): the oldest-used clips go first.
   const audioCap = () => { const mb = Number(localStorage.getItem('audioLimit') || 1000); return mb > 0 ? mb * 1e6 : Infinity; };
   const BIG_DOWNLOAD = 50e6;   // ask first before downloading more audio than this at once
@@ -1737,7 +1737,7 @@
     if (!$('report-text').value.trim()) { status.textContent = 'Please describe what happened first: that\'s the most useful part.'; return; }
     const report = await problemReport();
     let body = JSON.stringify(report);
-    while (body.length > 250000 && report.log.length) { report.log = report.log.slice(50); report.timing = report.timing.slice(50); body = JSON.stringify(report); }
+    while (body.length > 90000 && report.log.length) { report.log = report.log.slice(50); report.timing = report.timing.slice(50); body = JSON.stringify(report); }
     $('report-send').disabled = true;
     status.textContent = 'Sending…';
     try {

@@ -106,7 +106,7 @@ def main() -> None:
     sent = r.json().get("id") if r.ok else None
     r = requests.post(report, data="not json", timeout=30)
     check(f"something that isn't a report refused ({r.status_code})", r.status_code == 400)
-    r = requests.post(report, data='{"message": "' + "x" * 310_000 + '"}', timeout=30)
+    r = requests.post(report, data='{"message": "' + "x" * 110_000 + '"}', timeout=30)
     check(f"oversized report refused ({r.status_code})", r.status_code == 413)
     r = requests.get(report, timeout=30)
     check(f"reports can't be read without the key ({r.status_code})", r.status_code in (403, 404))

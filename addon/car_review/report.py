@@ -25,7 +25,7 @@ STATUS_FILES = ["status.json", "last-sent.json", "voice-device.json", "voice-spe
                 "update.json"]
 SETTINGS = ["days_ahead", "voice_threads", "voice_gpu", "auto_apply", "auto_voice", "main_bar", "setup_done",
             "check_updates"]
-MAX_BYTES = 250_000
+MAX_BYTES = 90_000  # the relay takes at most 100 KB
 
 
 def _read_json(path: Path):

@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
-  "build": 1796517964,
+  "build": 1796522315,
   "file": "audio_review.ankiaddon",
-  "size": 214829,
-  "sha256": "932c05c17a2f2fa307b25a6af5de921971e9309a01bdc9a7bb6c0c48cf69944b",
+  "size": 214825,
+  "sha256": "22ca3e74cc5277af7797dfc7121491d82aaa555bcff63e8ee4e6d57efd584203",
   "min_point_version": 241100,
-  "source": "ae7ed23f8d10b0f181665415d60658a3f33f54f4f33e5157caccce472cd2ae18",
-  "notes": "A tidier Report a problem window: describe what happened first, then one short line on what's sent."
+  "source": "94d01932ac86359d90b4899c79d7f3e3dfde88af9b0a87e2c529dbcb99b2719c",
+  "notes": "Problem reports are kept smaller, to fit the relay's new limit."
 }
