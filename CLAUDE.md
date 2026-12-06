@@ -14,6 +14,7 @@ Read next, as needed:
 - [`dev/how-it-works.md`](dev/how-it-works.md): how every part works and why, with the details that aren't obvious from the code.
 - [`dev/testing.md`](dev/testing.md): how to test each part without touching real data.
 - [`dev/roadmap.md`](dev/roadmap.md): goals, measured numbers, open decisions and ideas.
+- [`.claude/skills/audio-review-design/SKILL.md`](.claude/skills/audio-review-design/SKILL.md): design rules and the screenshot check for any screen in the phone app or Anki.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): the public developer guide. `help/` and `README.md`: the user guide.
 
 ## Starting a session

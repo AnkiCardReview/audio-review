@@ -1,7 +1,7 @@
 """Check the setup wizard without Anki running: a throwaway collection, an off-screen window,
 and a stand-in for Anki's main window. Saves a screenshot of every step.
 
-    python tools/wizard_check.py [--shots help/images]
+    python tools/wizard_check.py [--shots help/images] [--dark]
 
 Needs Anki's GUI package from PyPI in the Python that runs it (`pip install "aqt[qt6]"`). Your
 real collection and CarReview folder are never touched (CAR_REVIEW_HOME points to a temp folder).
@@ -50,6 +50,7 @@ def make_collection() -> Collection:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--shots", type=Path, default=TMP / "shots")
+    ap.add_argument("--dark", action="store_true", help="Anki's dark theme (screenshots end in -dark)")
     args = ap.parse_args()
     args.shots.mkdir(parents=True, exist_ok=True)
 
@@ -85,6 +86,13 @@ def main() -> None:
     mw.pm = SimpleNamespace(name="Test")  # the Anki profile that's open
     mw.addonManager = Addons()
     aqt.mw = mw
+    if args.dark:  # Anki's own dark theme, as its Preferences ▸ Theme ▸ Dark sets it
+        from aqt.theme import Theme, WidgetStyle, theme_manager
+
+        mw.app = app
+        mw.pm.theme, mw.pm.get_widget_style = (lambda: Theme.DARK), (lambda: WidgetStyle.ANKI)
+        theme_manager.apply_style()
+    suffix = "-dark" if args.dark else ""
 
     from car_review import settings
 
@@ -122,7 +130,7 @@ def main() -> None:
         if name == "Phone":
             # Don't put a real pairing code in screenshots.
             dialog.qr.setPixmap(settings.qr_pixmap(settings.APP_URL_FOR_SCREENSHOTS))
-        dialog.grab().save(str(args.shots / f"wizard-{name.lower()}.png"))
+        dialog.grab().save(str(args.shots / f"wizard-{name.lower()}{suffix}.png"))
     check(dialog.pages.count() == len(settings.PAGES) and settings.STEPS == ["Decks", "Phone", "Done"],
           "three steps the first time (every page is built)")
 
@@ -186,7 +194,7 @@ def main() -> None:
         settle()
         if name == "Phone":
             again.qr.setPixmap(settings.qr_pixmap(settings.APP_URL_FOR_SCREENSHOTS))
-        again.grab().save(str(args.shots / f"settings-{name.lower()}.png"))
+        again.grab().save(str(args.shots / f"settings-{name.lower()}{suffix}.png"))
     writes = mw.addonManager.writes
     again.auto_voice.setChecked(False)
     again.save_button.click()
