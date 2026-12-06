@@ -1,0 +1,108 @@
+# Pick a deck and it's ready: design (not built)
+
+Written December 2026. The goal: a new user installs the add-on, ticks their decks, scans the QR
+code, and the phone is ready to play within minutes, with no voice download and no hours of audio
+on their computer, for decks the shared library covers (AnKing first). Waits for: the audio format
+(format test), the domain, AnKing's OK, and a card on Cloudflare for R2.
+
+## Today, and where the time goes
+
+| Step | Today |
+|---|---|
+| Install the add-on | seconds |
+| Choose decks | a minute |
+| Voice setup | ~650 MB download (the voice, its speech engine and language tools); 25–30 s on a fast connection |
+| Scan the QR code | a minute |
+| Make audio | ~6 minutes per 100 cards on a laptop, ~2 with NVIDIA: hours for a big deck, a day for all of AnKing |
+
+The voice download and the audio-making are what lose people. Sending lists needs only a small
+Python with `requests` (the pairing's encryption is standard library), not the voice.
+
+## The new path
+
+1. **Install the add-on.**
+2. **Choose decks.** Each deck shows what's ready: *AnKing Step: 28,000 cards, 96% have audio
+   ready. 1,100 of your own cards need audio: about 7 minutes on this computer.* The add-on works
+   this out on the computer from the library's index (a list of clip names, downloaded once), so
+   nothing about the user's cards leaves the computer to check.
+3. **Scan the QR code.** The computer sends the card list, as now (small).
+4. **The phone is ready.** For library cards, the phone fetches the audio straight from the
+   library; the computer only makes and sends audio for cards the library doesn't have.
+5. **The voice is set up only if needed:** for the user's own cards (or, later, made in the cloud
+   if they choose). If every card is covered, it's never downloaded. A small helper (Python with
+   `requests`, ~30 MB) does the sending.
+
+## Why the phone fetches library audio itself
+
+The card list the phone already has contains each card's spoken text, so the phone can work out
+each library clip's name and key on its own. Library audio then never passes through the computer
+or the relay:
+- a first day stops being 100–200 MB through the relay: the relay's 500 MB limit stops mattering
+  for library decks;
+- nothing waits for the computer to be on;
+- it's faster: downloads come from Cloudflare's network, free of charge.
+
+## How the library works
+
+- **Names and keys come from the spoken words:** `key = HKDF-SHA256(spoken text, info = "audio
+  review library v1 | voice | format")`, `name = SHA-256(key)`. Each clip is encrypted with
+  AES-GCM under its key. Only someone with the card text can find or play a clip; the library and
+  everyone else see random names and scrambled bytes. Phones do this with WebCrypto (in Safari),
+  computers with the standard library and `cryptography`.
+- **Packs, not single clips.** Clips are grouped into packs of ~50 (in deck order, so a day's
+  cards share packs). The phone downloads the packs holding its due cards. Per-clip downloads would
+  cost ~$4,300 a month at a million daily users; packs ~$80; packs behind Cloudflare's free cache
+  less still (many people fetch the same AnKing packs). Packs also hide exactly which cards someone
+  is studying (see Privacy).
+- **Only the maintainer writes.** R2 write access lives only on the maintainer's desktop. Anyone
+  with the deck could otherwise upload junk under real card names. Users only read.
+- **Hosted on the domain:** `library.audioreviewapp.com`, an R2 bucket behind Cloudflare's cache.
+
+## Keeping it current
+
+- **AnKing updates:** after syncing the update on the desktop, voice only the changed cards
+  (Audio Review's box already counts them) and upload. Minutes, not hours.
+- **Old versions stay:** people who haven't updated still find their version's clips. Storage is
+  pennies (about 3 GB per full AnKing version in a 24 kbps format).
+- **Pronunciation fixes** change the spoken text of some cards; the maintainer re-voices those
+  once, for everyone.
+- **Cards that don't match** (personal edits, a different cloze or hint, a version nobody voiced)
+  are made on the user's computer, as today.
+
+## Privacy
+
+- Personal cards never touch the library.
+- Downloading packs shows the library which packs a phone fetched. Someone with the AnKing deck
+  could tell roughly which part of it a person studies. Packs blur it; no request logging is kept;
+  PRIVACY.md says it plainly.
+- The library index is downloaded whole, so checking coverage reveals nothing.
+
+## Cost
+
+| | Monthly |
+|---|---|
+| Storing AnKing, several versions (~10–15 GB in a 24 kbps format) | ~$0–0.10 |
+| Downloads | free (R2 has no download charge) |
+| Pack reads: 10,000 / 100,000 / 1,000,000 daily users | ~$0 / ~$5 / ~$80 |
+| Voicing AnKing once on the desktop | ~22 hours of the NVIDIA card per full version; minutes per update |
+
+## What to build, in order
+
+1. The audio format (format test), so the library is made once.
+2. The domain, and R2 with the library bucket.
+3. A library tool on the maintainer's desktop: voice whole decks, pack, encrypt, upload, publish
+   the index; then update only changed cards.
+4. Phone: work out names and keys from the list, fetch packs, decrypt, play; count library clips as
+   ready.
+5. Computer: download the index, show coverage per deck, send only uncovered audio, skip voice
+   setup when nothing needs it; the small helper.
+6. Setup window: coverage on the Decks step; the Voice step only when needed.
+7. PRIVACY.md and help/ updated; AnKing's OK before it's public.
+
+## Measure first
+
+- How many cards match between two testers with AnKing: compare their clip names (hashes only,
+  never text).
+- How big AnKing is in the chosen format, and how many cards one AnKing update changes (the box's
+  count after an update).
+- How long a new tester takes from install to first card, before and after.

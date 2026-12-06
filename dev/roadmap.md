@@ -33,7 +33,7 @@
 
 ## Open decisions and next steps
 1. **AMD/Intel graphics cards:** DirectML fails on Kokoro's ConvTranspose layers. Plan: rewrite those layers in the ONNX graph (zero-insert upsample + Conv, the same maths), check the waveform matches on the processor, then run on DirectML.
-2. **Shared audio library** for common decks (AnKing), needing a payment method on Cloudflare (still $0) for R2 (10 GB free, no egress fees):
+2. **Shared audio library** for common decks (AnKing); the full design, with the phone fetching packs directly, is [one-click-decks.md](one-click-decks.md), needing a payment method on Cloudflare (still $0) for R2 (10 GB free, no egress fees):
    - Convergent encryption: key = HKDF(spoken text), name = hash of the key. Personal cards never match anyone else's, and the relay still can't read clips.
    - Write-once, with a "re-voice this card myself" fallback.
    - Saves hours of voicing for new users; ~6 GB for a fully used AnKing deck.
