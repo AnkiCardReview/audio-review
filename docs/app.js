@@ -11,7 +11,7 @@
   // A local test relay can be set on a localhost page only (tools: wrangler dev).
   const RELAY = (location.hostname === 'localhost' && localStorage.getItem('relayUrl'))
     || 'https://car-review-relay.ankicardreview.workers.dev/v1';
-  const APP_VERSION = 29; // also in index.html (app.js?v=); sent with grades so problems can be traced
+  const APP_VERSION = 30; // also in index.html (app.js?v=); sent with grades so problems can be traced
   // Audio kept on the phone (Storage ▸ Keep up to; 0 = no limit): the oldest-used clips go first.
   const audioCap = () => { const mb = Number(localStorage.getItem('audioLimit') || 1000); return mb > 0 ? mb * 1e6 : Infinity; };
   const BIG_DOWNLOAD = 50e6;   // ask first before downloading more audio than this at once
@@ -1580,12 +1580,21 @@
   // ---------- Storage ----------
   async function renderStorage() {
     const cap = audioCap();
-    $('h-storage').textContent = `${Math.round(audioBytes() / 1e6)} MB (${audioReady.size.toLocaleString()} clips)`
-      + (cap === Infinity ? '' : ` of ${cap >= 1e9 ? `${cap / 1e9} GB` : `${Math.round(cap / 1e6)} MB`}`);
+    // Non-breaking spaces: on a small phone the label wraps, not "of 1 GB".
+    $('h-storage').textContent = (`${Math.round(audioBytes() / 1e6)} MB`
+      + (cap === Infinity ? '' : ` of ${cap >= 1e9 ? `${cap / 1e9} GB` : `${Math.round(cap / 1e6)} MB`}`)).replace(/ /g, '\u00a0');
+    // Whether the browser has marked this app's storage as one to keep (navigator.storage.persist).
+    // If not, the phone may delete the audio when it runs low on space, which is normal for web
+    // apps and harmless: the computer sends missing audio again. checkAudioKept notes when it happened.
     const kept = await navigator.storage?.persisted?.().catch(() => null);
-    $('h-kept').innerHTML = kept === true ? '<span class="ok">Yes</span>'
-      : kept === false ? '<span class="warn">Not guaranteed</span>' : 'Unknown';
-    $('h-missing').textContent = localStorage.getItem('clipsMissing') || 'Never';
+    const lost = (localStorage.getItem('clipsMissing') || '').match(/^(.+): (\d+) clips$/);
+    const lostNote = lost ? ` It last deleted some on ${lost[1]} (${Number(lost[2]).toLocaleString()} clips).`
+      : kept === false ? " It hasn't so far." : '';
+    $('h-kept').innerHTML = '<b>If the phone runs low on space:</b> ' + (kept === true
+      ? '<span class="ok">✓</span> it keeps this audio.'
+      : (kept === false ? 'it may delete this audio, as phones can with web apps.'
+        : "this phone doesn't say whether it keeps this audio.")
+        + `${lostNote} Your computer sends any missing audio again at its next sync.`);
   }
   $('audio-limit').addEventListener('change', async () => {
     localStorage.setItem('audioLimit', $('audio-limit').value);

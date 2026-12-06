@@ -793,41 +793,45 @@ def report_problem() -> None:
     """The user describes the problem in their own words; report.py adds what helps find the cause.
     They can read all of it first, and save it to a file if it can't be sent."""
     from anki.buildinfo import version as anki_version
-    from aqt.qt import QLineEdit, QPlainTextEdit, QPushButton
+    from aqt.qt import QHBoxLayout, QLineEdit, QPlainTextEdit
     from aqt.utils import openFolder
 
     from . import report
 
+    # Three things, top to bottom: the description (the one that matters), an optional way to reply, and
+    # one quiet line on what else goes with it. The guidance sits in the empty box, so it's gone once
+    # they start typing.
     dialog = QDialog(mw)
     dialog.setWindowTitle("Audio Review: report a problem")
     dialog.setMinimumWidth(560)
     layout = QVBoxLayout(dialog)
-    ask = QLabel("<b>What happened?</b> In your own words: what you did, what you expected, and what "
-                 "happened instead. Roughly when, too.")
-    ask.setWordWrap(True)
-    layout.addWidget(ask)
+    layout.addWidget(QLabel("<b>What happened?</b>"))
     message = QPlainTextEdit()
-    message.setPlaceholderText("For example: I closed Anki last night, but this morning the phone still said "
+    message.setPlaceholderText("What you did, what you expected, and what happened instead. Roughly when, too.\n\n"
+                               "For example: I closed Anki last night, but this morning the phone still said "
                                "\"Waiting for your first audio list\".")
-    message.setMinimumHeight(140)
+    message.setMinimumHeight(160)
     layout.addWidget(message)
-    layout.addWidget(QLabel("How can we reach you about it? (optional: your name or email)"))
+    layout.addSpacing(6)
+    row = QHBoxLayout()
+    row.addWidget(QLabel("How can we reach you about it? (optional)"))
     contact = QLineEdit()
-    layout.addWidget(contact)
-    note = QLabel("Sent with it, to help find the cause: versions, settings, what the last sends did and the "
-                  "recent logs. <b>Never your cards, your QR code or your audio.</b> Your computer's name, "
-                  "folders, profile and deck names are replaced by placeholders.")
+    contact.setPlaceholderText("Your name or email")
+    row.addWidget(contact, 1)
+    layout.addLayout(row)
+    layout.addSpacing(6)
+    note = QLabel("Also sent, to help find the cause: versions, settings and recent logs, with names left out. "
+                  "<b>Never your cards, your QR code or your audio.</b> <a href='#'>See exactly what's sent</a>")
     note.setWordWrap(True)
+    note.setStyleSheet("color: palette(placeholder-text);")
     layout.addWidget(note)
-    see = QPushButton("See exactly what's sent…")
-    see.setFlat(True)
-    see.setStyleSheet("text-align: left; color: palette(link);")
-    layout.addWidget(see)
     buttons = QDialogButtonBox()
     send_button = buttons.addButton("Send", QDialogButtonBox.ButtonRole.AcceptRole)
+    send_button.setDefault(True)
     buttons.addButton(QDialogButtonBox.StandardButton.Cancel)
     buttons.rejected.connect(dialog.reject)
     layout.addWidget(buttons)
+    message.setFocus()
 
     def build() -> dict:
         names = list(mw.pm.profiles()) if mw.pm else []
@@ -868,7 +872,7 @@ def report_problem() -> None:
 
         mw.taskman.with_progress(lambda: report.send(data), done, label="Sending the report…", parent=dialog)
 
-    see.clicked.connect(show_contents)
+    note.linkActivated.connect(lambda _link: show_contents())
     send_button.clicked.connect(submit)
     dialog.show()
 

@@ -73,6 +73,7 @@ The settings the helper needs are copied to `~/CarReview/morning.json`.
 
 ## Phone (`docs/app.js`)
 - **Storage:** IndexedDB (`car-review`: `kv` and `audio` stores) and localStorage. A Home Screen app on iPhone has its own storage, separate from Safari.
+  - The app asks for persistent storage (`navigator.storage.persist()`). Without it the phone may delete the audio when space runs low; `checkAudioKept` notices clips missing between openings (`clipsMissing`), and the computer sends them again. The **Storage** panel says this in one sentence that starts "If the phone runs low on space:" (since v30; it used to be "Kept safe by the phone: Not guaranteed" plus "Audio last lost", which read as a warning about something the user can't change and that does no harm).
 - **Sync** (`runSync`): on tap, by itself when opened on a new Anki day or with answers waiting, and after Stop. Order: upload answers, then fetch the list if it changed (`?since=`), then the audio bundles, delete them from the mailbox in one batch POST (90 names max), and upload "have".
   - Uploads are POSTs with the write key as the body's first line, so no CORS preflight.
   - Downloads over 50 MB ask first. Clips are kept up to the storage limit (`audioLimit`, default 1 GB), oldest used first.

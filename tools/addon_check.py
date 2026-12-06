@@ -349,6 +349,15 @@ def main() -> None:
     before = len(Relay.got)
     send_button.click()
     check(len(Relay.got) == before and "describe what happened" in shown[-1], "Send with no description asks for one")
+    from aqt.qt import QLabel
+    opened: list[str] = []
+    real_show_text = anki_addon.showText
+    anki_addon.showText = lambda text, **kw: opened.append(text)
+    link = next(lab for lab in window.findChildren(QLabel) if "See exactly what's sent" in lab.text())
+    link.linkActivated.emit("#")
+    anki_addon.showText = real_show_text
+    check(len(opened) == 1 and '"from": "computer"' in opened[0] and len(Relay.got) == before,
+          "See exactly what's sent shows the report without sending it")
     window.findChild(QPlainTextEdit).setPlainText("Nothing played after the update.")
     send_button.click()
     check(len(Relay.got) == before + 1 and Relay.got[-1][1]["message"] == "Nothing played after the update."

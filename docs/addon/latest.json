@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
-  "build": 1796500872,
+  "build": 1796517964,
   "file": "audio_review.ankiaddon",
-  "size": 214717,
-  "sha256": "24066f71c86ef144a1b671b773bace5270a48d934b21fa845838334ee8c7cf9e",
+  "size": 214829,
+  "sha256": "932c05c17a2f2fa307b25a6af5de921971e9309a01bdc9a7bb6c0c48cf69944b",
   "min_point_version": 241100,
-  "source": "ae391f8972378f1c4cd52b3577bb60a8ad0fd567df9947b639167aa9a5271ac5",
-  "notes": "Report a problem: Tools \u25b8 Audio Review \u25b8 Report a problem sends your own description plus versions, settings and logs (no card text or names) so problems can be fixed."
+  "source": "ae7ed23f8d10b0f181665415d60658a3f33f54f4f33e5157caccce472cd2ae18",
+  "notes": "A tidier Report a problem window: describe what happened first, then one short line on what's sent."
 }

@@ -297,8 +297,6 @@
     <details class="panel">
       <summary>Storage</summary>
       <div class="stat"><span>Audio on this phone</span><b id="h-storage">–</b></div>
-      <div class="stat"><span>Kept safe by the phone</span><b id="h-kept">–</b></div>
-      <div class="stat"><span>Audio last lost</span><b id="h-missing">–</b></div>
       <label for="audio-limit">Keep up to</label>
       <select id="audio-limit">
         <option value="250">250 MB (about 4,000 cards)</option>
@@ -306,7 +304,8 @@
         <option value="2000">2 GB (about 32,000 cards)</option>
         <option value="0">No limit</option>
       </select>
-      <p class="hint">Audio stays on the phone after it plays, so cards that come back don't download again. Over the limit, the audio used longest ago goes first. "Kept safe" means the phone won't clear it when space runs low; if it ever does, your computer sends it again at its next sync. Downloads over 50 MB ask first, so you can wait for Wi-Fi.</p>
+      <p class="hint">Audio stays on the phone after it plays, so cards that come back don't download again. Past this limit, the audio used longest ago is removed first. Downloads over 50 MB ask first, so you can wait for Wi-Fi.</p>
+      <p class="hint" id="h-kept"></p>
       <button id="clear-audio">Clear audio from this phone</button>
     </details>
     <details class="panel">
@@ -315,11 +314,11 @@
       <button id="show-intro">How the buttons work</button>
       <button id="report-open">Report a problem</button>
       <div id="report" class="hidden">
-        <p><b style="color: var(--text)">What happened?</b> In your own words: what you did, what you expected, and what happened instead. Roughly when, too.</p>
-        <textarea id="report-text" rows="5" placeholder="For example: the headphone buttons stopped working after a phone call."></textarea>
-        <p class="hint">How can we reach you about it? (optional: your name or email)</p>
-        <input id="report-contact" type="text" autocomplete="off">
-        <p class="hint">Sent with it, to help find the cause: the app version, your phone type, settings, today's counts and the log below. <b>Never your cards or your pairing code.</b> <a href="#" id="report-see">See exactly what's sent</a></p>
+        <p><b style="color: var(--text)">What happened?</b></p>
+        <textarea id="report-text" rows="6" placeholder="What you did, what you expected, and what happened instead. Roughly when, too.&#10;&#10;For example: the headphone buttons stopped working after a phone call."></textarea>
+        <p class="hint">How can we reach you about it? (optional)</p>
+        <input id="report-contact" type="text" autocomplete="off" placeholder="Your name or email">
+        <p class="hint">Also sent, to help find the cause: the app version, your phone type, settings, today's counts and the app's log. <b>Never your cards, your QR code or your audio.</b> <a href="#" id="report-see">See exactly what's sent</a></p>
         <pre id="report-preview" class="hidden"></pre>
         <button id="report-send" class="primary">Send</button>
         <p id="report-status" class="hint"></p>
@@ -368,6 +367,6 @@
     <p class="hint d-help">Hold 🔒 to lock the screen for your pocket: your remote and headphone buttons keep working.<br>Headphones or steering wheel: ⏭ answer, ⏭ again = Good, ⏮ = Again.<br>On a question: ⏮ repeats it, ⏮⏮ goes back a card, ⏮⏮⏮ skips it.<br>In a car, press about once a second; most cars drop faster presses.</p>
   </section>
 </main>
-<script src="app.js?v=29"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>

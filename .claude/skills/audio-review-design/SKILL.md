@@ -96,12 +96,13 @@ node tools/phone_screens.mjs --out local/screens/after
 ```
 
 Screens: `unpaired`, `intro`, `home`, `home-full` (scrolled through, every panel open),
-`drive` (a question playing), `drive-answer`. `--screens home,drive` picks some; `--offline` shows the
+`storage`, `report` (More ▸ Report a problem, filled in), `drive` (a question playing),
+`drive-answer`; add a screen to its `SCREENS` table when a change needs one. `--screens home,drive` picks some; `--offline` shows the
 no-connection state; `--iphone` uses an iPhone user agent (the intro and "add to Home Screen" hints
 differ); `--size 320x640` checks a small phone, where long values wrap first (use a no-break space,
 ` `, inside values like "1 GB"). It uses made-up cards, mutes audio and blocks
-everything outside this computer, so it can't touch the real relay. For a screen it doesn't cover
-(a form opened by a button, a message after an action), use the browser pane at 375×812 with the
+everything outside this computer, so it can't touch the real relay. For a state it doesn't cover
+(a message after an action, say), use the browser pane at 375×812 with the
 app served by `.claude/launch.json` ("audio-review-web"), and mute audio first
 (`HTMLMediaElement.prototype.play` patched to set `muted`).
 

@@ -26,6 +26,8 @@ const SCREENS = {
   "home-full": "the main screen scrolled through, every section opened",
   drive: "playing: a question",
   "drive-answer": "playing: its answer",
+  storage: "the Storage panel, opened",
+  report: "More ▸ Report a problem, filled in with made-up words",
 };
 
 const args = process.argv.slice(2);
@@ -243,6 +245,21 @@ try {
           await until("!document.getElementById('start').disabled", "cards to be ready");
           if (screen === "home-full") await evaluate("document.querySelectorAll('details').forEach((d) => d.open = true); true");
           saved.push(await shot(`${screen}-${scheme}`, screen === "home-full"));
+        } else if (screen === "storage") {
+          await open(true); await until(visible("home"), "the main screen");
+          await evaluate(`(() => { const d = document.getElementById('audio-limit').closest('details');
+            d.open = true; d.scrollIntoView({ block: 'start' }); return true; })()`);
+          saved.push(await shot(`${screen}-${scheme}`));
+        } else if (screen === "report") {
+          await open(true); await until(visible("home"), "the main screen");
+          await evaluate(`(() => {
+            document.getElementById('report-open').closest('details').open = true;
+            document.getElementById('report-open').click();
+            document.getElementById('report-text').value = 'The headphone buttons stopped working after a phone call, around 8 am.';
+            document.getElementById('report-contact').value = 'pat@example.com';
+            document.getElementById('report').scrollIntoView({ block: 'center' });
+            return true; })()`);
+          saved.push(await shot(`${screen}-${scheme}`));
         } else if (screen === "drive" || screen === "drive-answer") {
           await open(true); await until("!document.getElementById('start').disabled", "cards to be ready");
           await evaluate("document.getElementById('start').click(); true");
