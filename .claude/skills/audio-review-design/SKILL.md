@@ -1,6 +1,7 @@
 ---
 name: audio-review-design
-description: Design rules and the check routine for Audio Review's screens. Use it for any change a user sees, in the phone app (docs/index.html, docs/app.js: layout, buttons, wording, settings, the playing screen, new panels or forms) or in Anki (the settings window in settings.py, the main-screen box in main_bar.py, dialogs and menu items in anki_addon.py). Also use it for design reviews, critiques, mockups and "make it look better" requests about Audio Review, and when changing text users read on those screens, even for a one-line wording fix.
+description: >-
+  Design rules and the check routine for Audio Review's screens. Use it for any change a user sees, in the phone app (docs/index.html, docs/app.js: layout, buttons, wording, settings, the playing screen, new panels or forms) or in Anki (the settings window in settings.py, the main-screen box in main_bar.py, dialogs and menu items in anki_addon.py). Also use it for design reviews, critiques, mockups and "make it look better" requests about Audio Review, and when changing text users read on those screens, even for a one-line wording fix.
 ---
 
 # Audio Review: designing a screen
@@ -97,7 +98,8 @@ node tools/phone_screens.mjs --out local/screens/after
 Screens: `unpaired`, `intro`, `home`, `home-full` (scrolled through, every panel open),
 `drive` (a question playing), `drive-answer`. `--screens home,drive` picks some; `--offline` shows the
 no-connection state; `--iphone` uses an iPhone user agent (the intro and "add to Home Screen" hints
-differ); `--size 320x640` checks a small phone. It uses made-up cards, mutes audio and blocks
+differ); `--size 320x640` checks a small phone, where long values wrap first (use a no-break space,
+` `, inside values like "1 GB"). It uses made-up cards, mutes audio and blocks
 everything outside this computer, so it can't touch the real relay. For a screen it doesn't cover
 (a form opened by a button, a message after an action), use the browser pane at 375×812 with the
 app served by `.claude/launch.json` ("audio-review-web"), and mute audio first
@@ -108,11 +110,15 @@ app served by `.claude/launch.json` ("audio-review-web"), and mute audio first
 ```
 python tools/wizard_check.py --shots local/screens/after          (Anki's light theme)
 python tools/wizard_check.py --shots local/screens/after --dark   (Anki's dark theme)
+python tools/anki_screens.py --out local/screens/after             (other windows, both themes)
 ```
 
-Run with the stand-in Anki's Python (dev/testing.md, "Stand-in Anki") and `QT_QPA_PLATFORM=offscreen`.
-That covers the first-run steps and every Settings page. For another dialog, build it the same way in
-a short script and save `dialog.grab()`. Check both themes whenever colours or text styles change.
+Run these with the stand-in Anki's Python (dev/testing.md, "Stand-in Anki"). `wizard_check.py` covers
+the first-run steps and every Settings page; `anki_screens.py` covers Report a problem (empty and
+filled in) and Status, and a new window is one entry in its `WINDOWS` table, so add it there rather
+than writing a one-off script. Check both themes whenever colours or text styles change. (If text
+comes out as empty boxes in a script of your own, the off-screen renderer has no fonts: set
+`QT_QPA_FONTDIR` to the system font folder and the app font to Segoe UI 9, as these tools do.)
 
 Then run the checks that cover the code behind the screen: `node --check docs/app.js`, and for the
 add-on `tools/addon_check.py` and `tools/wizard_check.py` (both must end "All passed").
@@ -120,6 +126,9 @@ add-on `tools/addon_check.py` and `tools/wizard_check.py` (both must end "All pa
 Show the user the after screenshots (and before, if the change is visible) with SendUserFile, and say
 what changed in plain words. Screenshots go in `local/` (git-ignored); never commit ones made from
 real cards.
+
+Change only what was asked. If a better behaviour suggests itself (a shortcut, a button that greys
+out), mention it, or do it and say so plainly; don't slip it in.
 
 ## Finishing
 

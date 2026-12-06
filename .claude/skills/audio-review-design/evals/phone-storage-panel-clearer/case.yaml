@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: phone-storage-panel-clearer
+expected_outcome: |
+  The Storage panel on the phone's home screen says the same things in plainer words, looks right at phone size, and the change is ready to ship (version bumped, checked by looking at it).

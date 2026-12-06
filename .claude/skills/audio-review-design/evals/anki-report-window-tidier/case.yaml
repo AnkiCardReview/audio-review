@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: anki-report-window-tidier
+expected_outcome: |
+  The Report a problem window in Anki is simpler to fill in, still shows what's sent, looks native in Anki's light and dark themes, and the add-on checks pass.
