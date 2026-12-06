@@ -85,7 +85,7 @@ after two weeks (and why the others stopped: ask them).
 
 - **Relay protection** (roadmap): a limit on new boxes per address per day and a quota per box,
   so one stranger can't fill the free database.
-- **Launch-day load check.** First setups send 60–125 MB of audio each, and D1's free database
+- **Launch-day load check** (the full scale plan, with costs, is [scale-plan.md](scale-plan.md)). First setups send 60–125 MB of audio each, and D1's free database
   holds 500 MB. Audio only passes through, but on a busy day many setups overlap. Measure how
   much is waiting at peak during the beta, then decide (this is the deferred scaling work):
   a guard that slows new setups when the database is near full, sharding across free D1

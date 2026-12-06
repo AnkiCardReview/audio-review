@@ -14,6 +14,7 @@ Read next, as needed:
 - [`dev/how-it-works.md`](dev/how-it-works.md): how every part works and why, with the details that aren't obvious from the code.
 - [`dev/testing.md`](dev/testing.md): how to test each part without touching real data.
 - [`dev/roadmap.md`](dev/roadmap.md): goals, measured numbers, open decisions and ideas.
+- [`dev/scale-plan.md`](dev/scale-plan.md): cost per user and by size (up to a million daily users), the limits in the order they come, the code changes for each, and paying for it fairly.
 - [`dev/launch-plan.md`](dev/launch-plan.md): the phases from personal testing to an AnkiWeb launch, with exit checks and the maintainer's open decisions.
 - `.claude/skills/`: routines Claude loads by itself when a task needs them: `audio-review-design` (rules and screenshot checks for any screen), `audio-review-release` (checks, test build, privacy scan, push, relay hand-over), `audio-review-reports` (tester problem reports), `audio-review-pronunciation` (speech rules).
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): the public developer guide. `help/` and `README.md`: the user guide.
