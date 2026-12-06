@@ -456,7 +456,9 @@ def startup_check() -> None:
     _startup_pending = False
     if not in_audio_profile() or not setting("decks") or not helper_python().exists():
         return
-    check_grades(mode="startup")
+    # Then a fresh list, even when nothing in the collection changed: an update to the add-on can
+    # change what's spoken (pronunciation fixes), and the helper sends nothing if the list is the same.
+    check_grades(mode="startup", then=send_if_changed)
 
 
 def remind_about_audio() -> None:

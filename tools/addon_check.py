@@ -132,6 +132,13 @@ def main() -> None:
     check("Use Audio Review in this profile" not in main_bar.bar_html(), "the box is back to normal")
     anki_addon.on_close()
     check(sent == ["send"], "and Alice's profile sends again on close")
+    startup: dict = {}
+    anki_addon.check_grades = lambda mode="manual", then=None: startup.update(mode=mode, then=then)
+    anki_addon._startup_pending = True
+    anki_addon.startup_check()
+    check(startup.get("mode") == "startup" and startup.get("then") is anki_addon.send_if_changed,
+          "opening Anki checks phone answers, then sends a fresh list (an update may change what's spoken)")
+    anki_addon.check_grades = lambda mode="manual", then=None: sent.append("check " + mode)
 
     (HOME / "morning.json").unlink()
     config.config = {}
