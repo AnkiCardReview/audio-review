@@ -83,8 +83,8 @@ or the relay:
 ## Cloud voicing (an option, not built)
 
 Rented graphics cards could make audio for the cards the library lacks, so the user's computer
-doesn't have to. Estimated from the desktop's measured 0.37 s per clip (~2 clips per card),
-assuming a cloud card is about as fast (unmeasured):
+doesn't have to. The table below is from the desktop's 0.37 s per clip (~2 clips per card) with
+one copy of the voice, assuming a cloud card is about as fast (unmeasured):
 
 | Job | 1 cloud card | 10 at once | Cost (~$0.80 an hour) |
 |---|---|---|---|
@@ -95,7 +95,21 @@ assuming a cloud card is about as fast (unmeasured):
 - **Speed is nearly free:** billing is per second, so 10 cards for 7 minutes cost the same as 1
   for 70. Each card needs ~10–30 s to start. Voice due cards first: the phone is usable in about a
   minute, and the rest follow.
-- **Batching** many clips at once on one card may be 3–5x faster: unmeasured.
+- **Several copies per card (measured on the desktop's RTX 3060 Ti):** one copy of the voice keeps
+  a card only 20–40% busy. 6–8 copies keep it at 90–100% and make clips **3.4x faster** (0.069 s
+  per ~3 s clip, 45x real time), so the times and costs above fall to about a third: all of AnKing
+  (~98,000 clips) in ~3 hours on that card, 1,100 cards in ~4 minutes. Each copy needs ~0.6 GB of
+  the card's memory. Pronunciation and MP3 are only 6% of the time, so a cloud worker needs about
+  one processor core per copy.
+- **Choose cloud cards by cost per clip,** not power: rent each candidate for a few minutes, run
+  `tools/voice_speed.py --gpu --copies 4 8 16`, and divide the hourly price by clips an hour. Once a
+  card is full, speed follows its raw compute and memory speed, so a big card is worth it only if
+  its price rises more slowly than its speed.
+- **True batching** (many clips in one pass) needs the model re-exported (the file takes one clip at
+  a time). With copies already filling the card, it would mainly save memory: worth it only if
+  memory, not compute, limits copies on the chosen card.
+- **Run it as a queue:** each worker loads the voice once (~20–30 s) and runs its copies on the
+  queue; more workers when the queue is long, none when it's empty.
 - **The phone could ask directly:** its list already holds each card's spoken text, so no computer
   is needed to make audio, only to send the list.
 - **Privacy:** the card text reaches the server. Opt-in, said plainly; text deleted after voicing;
@@ -109,8 +123,8 @@ assuming a cloud card is about as fast (unmeasured):
   a small charge for cloud voicing. It needs accounts and limits, because every request costs money.
 - **Free alternative:** the same voice running on the phone itself (kokoro-js, WebGPU in iOS 26):
   untested on an iPhone.
-- **Measure first:** one rented cloud card for an hour (~$1) gives its real speed and the batching
-  gain. That needs an account with a GPU service (Modal, RunPod): the maintainer's call.
+- **Measure first:** one rented cloud card for an hour (~$1) gives its real speed with copies
+  (`tools/voice_speed.py`). That needs an account with a GPU service (Modal, RunPod): the maintainer's call.
 
 ## Privacy
 
