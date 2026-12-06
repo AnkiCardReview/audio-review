@@ -51,6 +51,9 @@ that use the name in ways that suggest they're official or compatible. Options:
    now, and again if it ever has to.
 3. Keep it as it is and accept the risk.
 
+**Decided (December 2026):** own domain, `audioreviewapp.com`, to be bought later (Cloudflare
+sells it at cost); the GitHub org isn't renamed, since users only see the domain.
+
 Whatever is chosen, move before the beta grows, with a one-time move for current testers:
 the old address shows "Audio Review has moved: scan your QR code again" and the add-on shows the
 new QR code. Test the move with the maintainer's own phone first.
@@ -151,7 +154,7 @@ computer; respellings for names; a per-card "doesn't sound right".
 
 ## Decisions for the maintainer
 
-1. The address: own domain, org rename, or keep (Phase 2). Needed first.
+1. ~~The address~~: decided, `audioreviewapp.com` (Phase 2). Buy it before the beta grows.
 2. Who to invite to the beta, and how many.
 3. Whether a website comes before launch (recommended: a simple one, see below).
 4. Which scaling option to have ready for launch day (Phase 4).
