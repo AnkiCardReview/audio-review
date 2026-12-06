@@ -46,7 +46,9 @@
    - Per-stranger limits on the relay (box creation and quota).
    - A GitHub Action that deploys the relay on push (needs a Cloudflare API token secret).
    - The GitHub org name contains "Anki", a trademark: moving orgs would change the app's address again.
-5. **Ideas parked:** respellings for names the voice gets wrong; a per-card "doesn't sound right" re-voice; spoken "next card in N minutes" cues. A native iOS app isn't needed unless the web app hits a wall.
+5. **Smaller audio** (December 2026): clips are MP3 at 48 kbps, mono, 24 kHz: 28 KB on average, 3.8 s typical. Opus or MP3 at 24 kbps would be about half the size (measured on the format test's samples), AAC at 32 kbps about 72%. Halving doubles how many people the relay's free database can take setting up at once, halves phone data and doubles the cards in the phone's 1 GB. Being decided by ear on a phone and a car's speakers with `docs/format-test.html`, and by which formats iPhone and Android can play and decode. Old clips would keep playing; only new audio would change.
+6. **Shared audio library cost:** R2 storage is $0.015 per GB-month past 10 GB free, downloads are free, and fetching in large chunks keeps reads to a few per user. Keeping every AnKing version (each update changes some cards, so old and new clips both stay) and several other big shared decks: about 12 GB (one deck, many versions) is ~$0.03 a month, 100 GB ~$1.35, 1 TB ~$15. Hosting isn't the cost; making the audio is (about 22 hours of an NVIDIA card for a whole AnKing deck, then only changed cards per update).
+7. **Ideas parked:** respellings for names the voice gets wrong; a per-card "doesn't sound right" re-voice; spoken "next card in N minutes" cues. A native iOS app isn't needed unless the web app hits a wall.
 
 ## History (highlights)
 - **Oct 2026:** first version, for the car.

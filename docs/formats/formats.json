@@ -1,0 +1,106 @@
+{
+ "cards": [
+  "1-q",
+  "1-a",
+  "2-q",
+  "2-a"
+ ],
+ "original": {
+  "ext": "wav",
+  "mime": "audio/wav",
+  "bytes": 934064
+ },
+ "formats": [
+  {
+   "id": "opus-32",
+   "label": "Opus, 32 kbps (WebM)",
+   "ext": "webm",
+   "mime": "audio/webm; codecs=opus",
+   "bytes": 84759,
+   "letter": "A",
+   "vs_now": 0.72
+  },
+  {
+   "id": "mp3-48",
+   "label": "MP3, 48 kbps (what Audio Review uses now)",
+   "ext": "mp3",
+   "mime": "audio/mpeg",
+   "bytes": 118224,
+   "letter": "B",
+   "vs_now": 1.0
+  },
+  {
+   "id": "aac-32",
+   "label": "AAC, 32 kbps (M4A)",
+   "ext": "m4a",
+   "mime": "audio/mp4",
+   "bytes": 85467,
+   "letter": "C",
+   "vs_now": 0.72
+  },
+  {
+   "id": "opus-24-caf",
+   "label": "Opus, 24 kbps (CAF, Apple's container)",
+   "ext": "caf",
+   "mime": "audio/x-caf",
+   "bytes": 59007,
+   "letter": "D",
+   "vs_now": 0.5
+  },
+  {
+   "id": "opus-24-ogg",
+   "label": "Opus, 24 kbps (Ogg)",
+   "ext": "ogg",
+   "mime": "audio/ogg; codecs=opus",
+   "bytes": 59485,
+   "letter": "E",
+   "vs_now": 0.5
+  },
+  {
+   "id": "mp3-24",
+   "label": "MP3, 24 kbps",
+   "ext": "mp3",
+   "mime": "audio/mpeg",
+   "bytes": 59508,
+   "letter": "F",
+   "vs_now": 0.5
+  },
+  {
+   "id": "opus-16",
+   "label": "Opus, 16 kbps (WebM)",
+   "ext": "webm",
+   "mime": "audio/webm; codecs=opus",
+   "bytes": 46905,
+   "letter": "G",
+   "vs_now": 0.4
+  },
+  {
+   "id": "opus-24",
+   "label": "Opus, 24 kbps (WebM)",
+   "ext": "webm",
+   "mime": "audio/webm; codecs=opus",
+   "bytes": 65429,
+   "letter": "H",
+   "vs_now": 0.55
+  },
+  {
+   "id": "mp3-32",
+   "label": "MP3, 32 kbps",
+   "ext": "mp3",
+   "mime": "audio/mpeg",
+   "bytes": 78890,
+   "letter": "I",
+   "vs_now": 0.67
+  },
+  {
+   "id": "aac-24",
+   "label": "AAC, 24 kbps (M4A)",
+   "ext": "m4a",
+   "mime": "audio/mp4",
+   "bytes": 65389,
+   "letter": "J",
+   "vs_now": 0.55
+  }
+ ],
+ "seconds": 19.5
+}

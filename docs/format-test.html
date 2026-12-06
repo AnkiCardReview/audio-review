@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Audio Review: compare audio formats</title>
+<style>
+  :root {
+    --bg: #0d0f13; --panel: #171a21; --panel2: #1f232c; --text: #eef0f4; --muted: #98a0ad;
+    --accent: #4f8cff; --good: #3ccf7a; --again: #ff6b5e; --border: #272c37; --warnc: #f5c451;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+             max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  main { max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 8px 0 4px; }
+  h2 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+  p { margin: 6px 0; }
+  .hint { color: var(--muted); font-size: 15px; }
+  a { color: var(--accent); }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin: 12px 0; }
+  button, select {
+    font: inherit; font-size: 17px; color: var(--text); background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 12px; min-height: 44px; padding: 10px 14px; cursor: pointer;
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); font-weight: 700; font-size: 22px; width: 100%; min-height: 64px; }
+  button.wide { width: 100%; margin-top: 8px; }
+  .sample { display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: center; padding: 12px 0; border-top: 1px solid var(--border); }
+  .sample:first-of-type { border-top: 0; }
+  .letter { font-size: 26px; font-weight: 800; text-align: center; }
+  .sample.playing .letter { color: var(--accent); }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+  .controls button { flex: 0 0 auto; }
+  .controls select { flex: 1 1 180px; min-width: 0; }
+  .detail { font-size: 15px; color: var(--muted); margin-top: 6px; }
+  .detail b { color: var(--text); font-weight: 600; }
+  .ok { color: var(--good); } .bad { color: var(--again); } .warn { color: var(--warnc); }
+  #now { font-size: 20px; font-weight: 700; min-height: 1.5em; }
+  #results { white-space: pre-wrap; font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="./">‹ Back to Audio Review</a></p>
+  <h1>Compare audio formats</h1>
+  <p class="hint">For development: the same two made-up cards in the voice you know, in several formats. Smaller
+    files mean less phone storage and data, and more people setting up at once. The aim is the smallest one you
+    can't tell apart from the original.</p>
+
+  <div class="panel">
+    <h2>Listen</h2>
+    <p class="hint">Start before you drive. Each sample says its letter, then reads both cards. Headphone and
+      steering-wheel buttons work: ⏭ next sample, ⏮ that sample again.</p>
+    <button id="play-all" class="primary">Play all samples</button>
+    <p id="now" class="hint"></p>
+    <button id="play-original" class="wide">Play the original (uncompressed)</button>
+  </div>
+
+  <div class="panel">
+    <h2>Samples</h2>
+    <p class="hint">The letters are shuffled, so you can judge by ear. Rate each one; your ratings stay on this phone.</p>
+    <div id="samples"></div>
+    <button id="reveal" class="wide">Show which format is which</button>
+  </div>
+
+  <div class="panel">
+    <h2>Your results</h2>
+    <p class="hint">Read these to Claude, or copy them into a message.</p>
+    <div id="results"></div>
+    <button id="copy" class="wide">Copy results</button>
+    <button id="clear" class="wide">Clear my ratings</button>
+  </div>
+</main>
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const RATINGS = ['', 'Same as the original', 'Slightly worse', 'Clearly worse', "Won't play"];
+  const saved = JSON.parse(localStorage.getItem('formatRatings') || '{}');
+  let revealed = localStorage.getItem('formatRevealed') === '1';
+  let manifest = null;
+  const support = {};          // id -> {plays, decodes}
+  const player = new Audio();  // one element for everything, as in the app
+  let queue = [], step = 0, current = null, url = null;
+
+  const kb = (bytes) => `${Math.round(bytes / 1000)} KB`;
+  const file = (prefix, card, ext) => `formats/${prefix}-${card}.${ext}`;
+
+  async function blobFor(path, mime) {
+    const r = await fetch(path, { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`${path}: ${r.status}`);
+    return new Blob([await r.arrayBuffer()], { type: mime });
+  }
+
+  // Can this phone use the format the way the app would: play it, and decode it (the app decodes
+  // each clip once to measure the quiet at each end)?
+  async function check(f) {
+    const result = { plays: player.canPlayType(f.mime.split(';')[0]) !== '' || player.canPlayType(f.mime) !== '', decodes: false };
+    try {
+      const blob = await blobFor(file(f.id, manifest.cards[0], f.ext), f.mime);
+      const ctx = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 22050);
+      const audio = await ctx.decodeAudioData(await blob.arrayBuffer());
+      result.decodes = audio.duration > 0.2;
+    } catch { result.decodes = false; }
+    support[f.id] = result;
+  }
+
+  function supportText(id) {
+    const s = support[id];
+    if (!s) return '<span class="hint">Checking…</span>';
+    if (s.plays && s.decodes) return '<span class="ok">✓ Works on this phone</span>';
+    if (s.decodes) return '<span class="warn">Decodes, but the player may not play it</span>';
+    if (s.plays) return '<span class="warn">Plays, but can\'t be decoded (the app needs both)</span>';
+    return '<span class="bad">✗ Doesn\'t work on this phone</span>';
+  }
+
+  function render() {
+    const box = $('samples');
+    box.innerHTML = '';
+    for (const f of manifest.formats) {
+      const row = document.createElement('div');
+      row.className = 'sample' + (current === f.letter ? ' playing' : '');
+      const options = RATINGS.map((r, i) => `<option value="${i}" ${Number(saved[f.letter] || 0) === i ? 'selected' : ''}>${i ? r : 'Rate it…'}</option>`).join('');
+      row.innerHTML = `<div class="letter">${f.letter}</div>
+        <div><div class="controls"><button data-play="${f.letter}">▶ Play</button>
+          <select data-rate="${f.letter}" aria-label="How sample ${f.letter} sounds">${options}</select></div>
+        <div class="detail">${supportText(f.id)}${revealed ? `<br><b>${f.label}</b> · ${kb(f.bytes)} for both cards · ${Math.round(f.vs_now * 100)}% of today's size` : ''}</div></div>`;
+      box.appendChild(row);
+    }
+    $('reveal').textContent = revealed ? 'Hide which format is which' : 'Show which format is which';
+    renderResults();
+  }
+
+  function renderResults() {
+    const lines = manifest.formats.map((f) => {
+      const rating = RATINGS[Number(saved[f.letter] || 0)] || 'not rated';
+      const s = support[f.id];
+      const works = !s ? '' : (s.plays && s.decodes ? '' : ' [doesn\'t work here]');
+      return `${f.letter}: ${rating}${works}${revealed ? ` (${f.id}, ${Math.round(f.vs_now * 100)}%)` : ''}`;
+    });
+    const phone = /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'other';
+    $('results').textContent = `Phone: ${phone}\n` + lines.join('\n');
+  }
+
+  // ---- Playing ----
+  function sampleQueue(f) {
+    return [{ path: `formats/say-${f.letter}.mp3`, mime: 'audio/mpeg', letter: f.letter },
+      ...manifest.cards.map((c) => ({ path: file(f.id, c, f.ext), mime: f.mime, letter: f.letter }))];
+  }
+
+  async function playStep() {
+    if (step >= queue.length) { stop('Done.'); return; }
+    const item = queue[step];
+    if (current !== item.letter) { current = item.letter; render(); }
+    $('now').textContent = item.letter === 'original' ? 'Playing the original' : `Playing sample ${item.letter}`;
+    try {
+      const blob = await blobFor(item.path, item.mime);
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(blob);
+      player.src = url;
+      await player.play();
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({ title: item.letter === 'original' ? 'Original' : `Sample ${item.letter}`, artist: 'Audio Review format test' });
+      }
+    } catch (err) {
+      nextSample(`Sample ${item.letter} won't play on this phone.`);
+    }
+  }
+
+  function nextSample(why) {
+    const letter = queue[step] && queue[step].letter;
+    while (step < queue.length && queue[step].letter === letter) step += 1;
+    if (step >= queue.length) { stop(why || 'Done.'); return; }
+    if (why) $('now').textContent = why;
+    setTimeout(playStep, why ? 1500 : 0);
+  }
+
+  function sampleAgain() {
+    const letter = queue[Math.min(step, queue.length - 1)] && queue[Math.min(step, queue.length - 1)].letter;
+    while (step > 0 && queue[step - 1].letter === letter) step -= 1;
+    playStep();
+  }
+
+  function start(items) {
+    queue = items; step = 0; playStep();
+    $('play-all').textContent = 'Stop';
+  }
+
+  function stop(message) {
+    player.pause(); queue = []; step = 0; current = null;
+    $('now').textContent = message || '';
+    $('play-all').textContent = 'Play all samples';
+    render();
+  }
+
+  player.addEventListener('ended', () => { step += 1; setTimeout(playStep, 350); });
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.setActionHandler('nexttrack', () => queue.length && nextSample());
+    navigator.mediaSession.setActionHandler('previoustrack', () => queue.length && sampleAgain());
+    navigator.mediaSession.setActionHandler('pause', () => player.pause());
+    navigator.mediaSession.setActionHandler('play', () => player.play());
+  }
+
+  $('play-all').addEventListener('click', () => {
+    if (queue.length) { stop(); return; }
+    start(manifest.formats.flatMap(sampleQueue));
+  });
+  $('play-original').addEventListener('click', () => {
+    start(manifest.cards.map((c) => ({ path: file('original', c, 'wav'), mime: 'audio/wav', letter: 'original' })));
+  });
+  $('samples').addEventListener('click', (e) => {
+    const letter = e.target.dataset && e.target.dataset.play;
+    if (letter) start(sampleQueue(manifest.formats.find((f) => f.letter === letter)));
+  });
+  $('samples').addEventListener('change', (e) => {
+    const letter = e.target.dataset && e.target.dataset.rate;
+    if (!letter) return;
+    saved[letter] = Number(e.target.value);
+    localStorage.setItem('formatRatings', JSON.stringify(saved));
+    renderResults();
+  });
+  $('reveal').addEventListener('click', () => {
+    revealed = !revealed;
+    localStorage.setItem('formatRevealed', revealed ? '1' : '0');
+    render();
+  });
+  $('copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('results').textContent); $('copy').textContent = 'Copied'; }
+    catch { $('copy').textContent = 'Couldn\'t copy: select the text above instead'; }
+    setTimeout(() => { $('copy').textContent = 'Copy results'; }, 3000);
+  });
+  $('clear').addEventListener('click', () => {
+    for (const k of Object.keys(saved)) delete saved[k];
+    localStorage.removeItem('formatRatings');
+    render();
+  });
+
+  (async () => {
+    try {
+      manifest = await (await fetch('formats/formats.json', { cache: 'no-cache' })).json();
+    } catch {
+      $('samples').textContent = "Couldn't load the samples. Check the connection and reload.";
+      return;
+    }
+    render();
+    await Promise.all(manifest.formats.map(check));
+    render();
+  })();
+})();
+</script>
+</body>
+</html>
