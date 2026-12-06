@@ -66,6 +66,8 @@ class Spoken:
 def hint_phrase(hint: str) -> str:
     """How a cloze hint is said in place of the blank: 'drug' -> 'which drug?', '2' -> 'name two'."""
     h = hint.strip().rstrip("?.").strip()
+    if not h:  # a hint of just "?" or "." says nothing: read it as a plain blank
+        return "blank"
     if re.fullmatch(r"\d+", h):
         n = int(h)
         return f"name {NUMBER_WORDS[n] if n < len(NUMBER_WORDS) else h}"

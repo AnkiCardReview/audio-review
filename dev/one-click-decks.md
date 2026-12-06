@@ -60,10 +60,21 @@ or the relay:
 
 ## Keeping it current
 
-- **AnKing updates:** after syncing the update on the desktop, voice only the changed cards
-  (Audio Review's box already counts them) and upload. Minutes, not hours.
-- **Old versions stay:** people who haven't updated still find their version's clips. Storage is
-  pennies (about 3 GB per full AnKing version in a 24 kbps format).
+- **How much AnKing changes (measured, December 2026):** AnKing updates continuously through
+  AnkiHub, not in versions. Its monthly posts report 4,000–75,000 "note updates" a month, but
+  nearly all are tags, images and other fields. Comparing the spoken text of every AnKing cloze
+  card across 14 months of Anki backups on a tester's computer (fingerprints only):
+  - **~100–300 cards a month change what's spoken** (0.3–0.6% of 34,000–49,000 cards); a day's sync
+    changes 0–25. Four times as many edits change only formatting (bold, colour), and those keep
+    their audio, because clips are named by the spoken text.
+  - Over the whole 14 months, 6.4% of the cards present throughout changed what's spoken.
+  - New cards: a few a month, apart from whole new decks.
+- **AnKing updates:** after syncing on the desktop, voice only the changed cards (Audio Review's box
+  already counts them) and upload: ~300–600 clips, a few minutes of the NVIDIA card, ~10 MB a month.
+- **Old versions stay:** people who haven't synced in a while still find their clips. Someone a year
+  behind would still match ~94% of cards with only the newest clips; keeping old clips makes it
+  ~100%. Storage is pennies: a whole AnKing collection of ~49,000 cloze cards is ~2.8 GB in today's
+  MP3, ~1.4 GB at 24 kbps.
 - **Pronunciation fixes** change the spoken text of some cards; the maintainer re-voices those
   once, for everyone.
 - **Cards that don't match** (personal edits, a different cloze or hint, a version nobody voiced)
@@ -113,10 +124,10 @@ assuming a cloud card is about as fast (unmeasured):
 
 | | Monthly |
 |---|---|
-| Storing AnKing, several versions (~10–15 GB in a 24 kbps format) | ~$0–0.10 |
+| Storing AnKing plus every change kept (~1.5–2 GB at 24 kbps) | ~$0 (inside R2's free 10 GB) |
 | Downloads | free (R2 has no download charge) |
 | Pack reads: 10,000 / 100,000 / 1,000,000 daily users | ~$0 / ~$5 / ~$80 |
-| Voicing AnKing once on the desktop | ~22 hours of the NVIDIA card per full version; minutes per update |
+| Voicing AnKing once on the desktop | ~10 hours of the NVIDIA card (~98,000 clips at 0.37 s); minutes a month after |
 
 ## What to build, in order
 
@@ -135,6 +146,6 @@ assuming a cloud card is about as fast (unmeasured):
 
 - How many cards match between two testers with AnKing: compare their clip names (hashes only,
   never text).
-- How big AnKing is in the chosen format, and how many cards one AnKing update changes (the box's
-  count after an update).
+- How big AnKing is in the chosen format (estimated above from clip averages; measure the real
+  thing once the format is chosen). How much AnKing changes is measured (Keeping it current).
 - How long a new tester takes from install to first card, before and after.

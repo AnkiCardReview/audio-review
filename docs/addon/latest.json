@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
-  "build": 1796539764,
+  "build": 1796545670,
   "file": "audio_review.ankiaddon",
-  "size": 214853,
-  "sha256": "2f2a8c108fa1dd498db986f48577063a25aaa44080dd19d17ddee6a46cf5b27e",
+  "size": 214889,
+  "sha256": "470c43ec3e73a8f3be3e1ca80442ce4aa3c24da725b6bf2379f53628233adac5",
   "min_point_version": 241100,
-  "source": "c1ac08bcaca14c28337cbb16ce4c8ff16dfd53af56df94301714450ed74314b9",
-  "notes": "Opening Anki now always sends your phone a fresh list, so fixes to how cards are read reach the phone straight away."
+  "source": "7bdb965c4054cefbfcbb4a0f2596157ac74b0548b10eddb82efbc06cacd5434f",
+  "notes": "A card whose cloze hint is just a question mark no longer stops the list from being made."
 }

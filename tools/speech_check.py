@@ -68,6 +68,14 @@ def main() -> int:
     failed += not ok
     print("PASS" if ok else "FAIL", f"cloze answer -> {spoken.answer_text()!r}")
 
+    # A hint with no words ("{{c1::x::?}}", seen in a real deck) is a plain blank, not a crash.
+    try:
+        got = to_speech("Smoking causes {{c1::COPD::?}}", 1).question_text()
+    except Exception as err:  # noqa: BLE001
+        got = f"error: {err!r}"
+    ok = got == "Smoking causes [blank]"
+    print("PASS" if ok else "FAIL", f"empty hint -> {got!r}")
+
     try:
         from misaki import en, espeak
     except ImportError:
