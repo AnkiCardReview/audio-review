@@ -42,7 +42,7 @@
    - **Mac:** GitHub Actions runs voice setup, audio, the next day's list and two computers on an Apple-silicon Mac for every push, but nobody has used it on a real Mac day to day. First Mac tester's numbers go here. Intel Macs aren't checked (GitHub's Intel runners are being retired).
    - **Android:** untested.
    - **Two people on one computer** (two Anki profiles, two phones) isn't supported: settings and pairing are per computer, so Audio Review is locked to one profile. Supporting it means a pairing and a `CarReview` subfolder per profile.
-4. **Before going public:**
+4. **Before going public** (the full order is in [launch-plan.md](launch-plan.md)):
    - Per-stranger limits on the relay (box creation and quota).
    - A GitHub Action that deploys the relay on push (needs a Cloudflare API token secret).
    - The GitHub org name contains "Anki", a trademark: moving orgs would change the app's address again.
