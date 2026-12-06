@@ -69,6 +69,38 @@ or the relay:
 - **Cards that don't match** (personal edits, a different cloze or hint, a version nobody voiced)
   are made on the user's computer, as today.
 
+## Cloud voicing (an option, not built)
+
+Rented graphics cards could make audio for the cards the library lacks, so the user's computer
+doesn't have to. Estimated from the desktop's measured 0.37 s per clip (~2 clips per card),
+assuming a cloud card is about as fast (unmeasured):
+
+| Job | 1 cloud card | 10 at once | Cost (~$0.80 an hour) |
+|---|---|---|---|
+| 300 cards (a day's uncovered cards) | ~4 min | under 1 min | ~$0.05 |
+| 1,100 cards (own cards beside AnKing) | ~14 min | ~1.5 min | ~$0.18 |
+| 5,800 cards (a whole personal deck) | ~72 min | ~7 min | ~$0.95 |
+
+- **Speed is nearly free:** billing is per second, so 10 cards for 7 minutes cost the same as 1
+  for 70. Each card needs ~10–30 s to start. Voice due cards first: the phone is usable in about a
+  minute, and the rest follow.
+- **Batching** many clips at once on one card may be 3–5x faster: unmeasured.
+- **The phone could ask directly:** its list already holds each card's spoken text, so no computer
+  is needed to make audio, only to send the list.
+- **Privacy:** the card text reaches the server. Opt-in, said plainly; text deleted after voicing;
+  nothing logged.
+- **The library can take cloud-made clips safely:** the server voices exactly the text the name
+  comes from, so nobody can put wrong audio under a real name. Add a clip only when two or more
+  people asked for the same text, so one person's own cards stay out.
+- **It's the one cost that grows with people:** ~$0.60–0.95 once for a big personal deck, then
+  ~$0.15–1 a month for a heavy user's new cards; ~$1,500–10,000 a month at 10,000 users. That fits
+  "pay only for what costs real money per person" (scale-plan.md): free with your own computer,
+  a small charge for cloud voicing. It needs accounts and limits, because every request costs money.
+- **Free alternative:** the same voice running on the phone itself (kokoro-js, WebGPU in iOS 26):
+  untested on an iPhone.
+- **Measure first:** one rented cloud card for an hour (~$1) gives its real speed and the batching
+  gain. That needs an account with a GPU service (Modal, RunPod): the maintainer's call.
+
 ## Privacy
 
 - Personal cards never touch the library.
