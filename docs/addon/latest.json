@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
-  "build": 1796545670,
+  "build": 1796788653,
   "file": "audio_review.ankiaddon",
-  "size": 214889,
-  "sha256": "470c43ec3e73a8f3be3e1ca80442ce4aa3c24da725b6bf2379f53628233adac5",
+  "size": 217272,
+  "sha256": "ed9dee81c9a25f267ece8daf6087bea3844ad34f36efebf1259fb85715115173",
   "min_point_version": 241100,
-  "source": "7bdb965c4054cefbfcbb4a0f2596157ac74b0548b10eddb82efbc06cacd5434f",
-  "notes": "A card whose cloze hint is just a question mark no longer stops the list from being made."
+  "source": "f918397db2c5db85b85942d1f15f004608cfff289fa2b12d5ee16fc2ff22d0f0",
+  "notes": "Audio is no longer made by itself when Anki syncs or opens: press Make audio once a day. The box now says whether today's and tomorrow's cards have audio. NVIDIA graphics cards make audio about 2.5x faster."
 }

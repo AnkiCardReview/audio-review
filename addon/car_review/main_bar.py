@@ -112,14 +112,28 @@ def _sent_line() -> str:
                 + (f", {made:,} new clips made" if made else ""))
     if state == "sending":  # the helper stopped without saying (closed, crashed)
         return f"<b>The last send didn't finish</b> ({_when(s.get('updated', 0))}). Press Send to phone."
-    unvoiced = s.get("unvoiced", 0)
     line = (f"<b>{'Up to date' if s.get('unchanged') else 'Sent'} {_when(s.get('updated', 0))}</b>: "
-            f"{ready:,} of {total:,} cards ready on the phone")
-    if unvoiced:
-        line += f", {unvoiced:,} without audio yet"
+            f"{ready:,} of {total:,} cards ready on the phone")  # what's missing: _ready_line
     if state == "stopped":
         line += " (stopped early)"
     return line + "."
+
+
+def _ready_line() -> str:
+    """At a glance: do the coming days' cards all have audio, as of the last send (which happens
+    on every Anki sync, open and close)? If not, the Make audio button makes the rest."""
+    s = _read(STATUS)
+    if _helper_running() or s.get("state") not in ("done", "stopped") or not s.get("total"):
+        return ""
+    days = _audio_label().removeprefix("Make audio for ")
+    if datetime.fromtimestamp(s.get("updated", 0)).date() != datetime.now().date():
+        return (f"<div class=crb-ready>Audio for {days}: not checked today. "
+                "<span class=crb-dim>Sync Anki or press Send to phone.</span></div>")
+    unvoiced = s.get("unvoiced", 0)
+    if not unvoiced:
+        return f"<div class='crb-ready crb-ok'>✓ Audio ready for {days}</div>"
+    return (f"<div class=crb-ready>⚠ {unvoiced:,} card{'s' * (unvoiced != 1)} need audio for {days}. "
+            f"<span class=crb-dim>Press {html.escape(_audio_label())}.</span></div>")
 
 
 def _voice_line() -> str:
@@ -164,9 +178,8 @@ def _phone_line() -> str:
 
 def _auto_hint() -> str:
     """Exactly what runs without a button press."""
-    audio = ("New audio is made after Anki closes, while plugged in." if _setting("auto_voice")
-             else "New audio is made when you press Make audio.")
-    return f"Sends by itself when Anki syncs, opens or closes. {audio}"
+    audio = (" and after Anki closes (while plugged in)" if _setting("auto_voice") else "")
+    return f"Sends by itself when Anki syncs, opens or closes. New audio is made when you press Make audio{audio}."
 
 
 def _audio_label() -> str:
@@ -198,7 +211,7 @@ def bar_html() -> str:
         body = "Connect your phone: scan a code with its camera."
         buttons = _button("pair", "Connect phone…", "Show the code to scan with your phone's camera")
     else:
-        body = f"{_working_line()}<div>{_sent_line()}</div><div>{_phone_line()}</div>"
+        body = f"{_working_line()}{_ready_line()}<div>{_sent_line()}</div><div>{_phone_line()}</div>"
         buttons = (_button("send", "Send to phone", "Send today's and tomorrow's cards that already have audio")
                    + _button("prepare", _audio_label(),
                              "Make the missing audio for these cards now (while plugged in), with a progress window, then send")
@@ -217,6 +230,9 @@ def bar_html() -> str:
 #{BAR_ID} .crb-working {{ margin: 0 0 .35em; padding: .35em .6em; border-radius: 6px; background: rgba(79,140,255,.12); }}
 #{BAR_ID} .crb-working button {{ margin-left: .4em; }}
 #{BAR_ID} .crb-warn {{ color: #c0392b; }}
+#{BAR_ID} .crb-ready {{ font-weight: 600; margin-bottom: .2em; }}
+#{BAR_ID} .crb-ready .crb-dim {{ font-weight: normal; }}
+#{BAR_ID} .crb-ok {{ color: #27ae60; }}
 #{BAR_ID} .crb-buttons {{ margin-top: .55em; display: flex; flex-wrap: wrap; gap: .4em; }}
 #{BAR_ID} .crb-hint {{ margin-top: .5em; font-size: .85em; opacity: .65; }}
 </style>

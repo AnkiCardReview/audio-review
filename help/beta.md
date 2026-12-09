@@ -7,7 +7,7 @@ Thanks for trying Audio Review before it's on AnkiWeb. To install and set it up,
 - **One phone.** Each person connects one phone. Two computers (say a laptop and a desktop) can send to the same phone.
 - **Open Anki on your computer most days.** The phone gets new cards only when Anki opens, syncs or closes. Each send covers today and tomorrow, so the phone runs out after a day or two without Anki.
 - **Cloze cards you've already started**, in English. New cards and other card types stay in Anki as usual.
-- **The first audio takes a while.** It's made on your computer, about 2 clips a card, only while it's plugged in. Measured: about 6 minutes per 100 cards on a slow laptop, 3–4 minutes on a fast desktop, under 2 minutes with an NVIDIA graphics card. After that only new cards need audio. Keep the lid open while it works.
+- **The first audio takes a while.** It's made on your computer, about 2 clips a card, only while it's plugged in. Measured: about 6 minutes per 100 cards on a slow laptop, 3–4 minutes on a fast desktop, under a minute with an NVIDIA graphics card. After that only new cards need audio. Keep the lid open while it works.
 - **Your answers change your Anki schedule,** through Anki's own scheduler, as if you'd pressed the buttons in Anki. The first time, leave *Apply my phone answers without asking* off (Settings ▸ Options) so you see what each batch will do. Anki makes a backup first, and **Edit ▸ Undo** reverts the lot.
 - **In the car:** set up and tap Start before you drive, then use only the steering-wheel buttons. Never look at or touch the phone while driving.
 

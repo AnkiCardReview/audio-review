@@ -25,7 +25,7 @@
 | Desktop | NVIDIA (CUDA) | ~0.37 (about 970 clips in 6 minutes) |
 | Desktop (RTX 3060 Ti) | NVIDIA, several copies at once (`tools/voice_speed.py`, made-up ~3 s clips) | 1 copy 0.237, 2 copies 0.127, 4 copies 0.082, 6–8 copies 0.069–0.075: **3.4x** with 8 |
 
-Measured 2026-12-06 with `tools/voice_speed.py`: one copy keeps the card only 20–40% busy; 6–8 copies keep it at 90–100%, so the card is then the limit. Inside each clip the voice model is 94% of the time, pronunciation 1%, MP3 5%. Each copy needs ~0.6 GB of the card's memory: 12 copies overfilled 8 GB and slowed to a crawl. The add-on runs one copy today, so NVIDIA users could get ~3x by running 4–6 (not built). The model file takes one clip at a time (batch size fixed at 1); true batching would need re-exporting it.
+Measured 2026-12-06 with `tools/voice_speed.py`: one copy keeps the card only 20–40% busy; 6–8 copies keep it at 90–100%, so the card is then the limit. Inside each clip the voice model is 94% of the time, pronunciation 1%, MP3 5%. Each copy needs ~0.6 GB of the card's memory: 12 copies overfilled 8 GB and slowed to a crawl. Built in December 2026: the add-on runs up to 4 copies on NVIDIA cards (`voice_copies`), 2.65x faster in the real helper. The model file takes one clip at a time (batch size fixed at 1); true batching would need re-exporting it.
 | GitHub's Mac (Apple silicon, 3 cores) | ONNX, 3 threads | 1.8 (voice loads in 4 s; setup from nothing 23 s) |
 | GitHub's Windows (4 cores) | ONNX, 3 threads | 2.0 (setup from nothing 32 s) |
 

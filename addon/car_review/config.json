@@ -3,6 +3,7 @@
     "days_ahead": 1,
     "voice_threads": 3,
     "voice_gpu": false,
+    "voice_copies": 0,
     "auto_apply": false,
     "auto_voice": true,
     "main_bar": true,

@@ -8,6 +8,8 @@ Automatic:
   grades are picked up the same way and a fresh list goes to the phone if your cards changed;
   after a review session on the laptop a fresh list goes out, so the phone never replays cards
   you've already done here.
+- These sends never make audio: that's a button (Make audio for today and tomorrow), and the
+  Audio Review box says whether the coming days' cards all have audio.
 - When Anki closes: send the audio list (today plus the next few days, and the next day's exact
   cards) to your phone. This is quick: only cards that already have audio are sent. If
   "auto_voice" is on and the laptop is plugged in, missing audio is made too, after Anki has closed.
@@ -177,6 +179,7 @@ def remember_settings() -> None:
             rollover=int(mw.col.get_config("rollover", 4)),
             voice_threads=int(setting("voice_threads") or 3),
             voice_gpu=bool(setting("voice_gpu")),
+            voice_copies=int(setting("voice_copies") or 0),
             # The helper's copy of Anki's engine must be this version (helper.next_day adds it).
             anki_version=voice_setup.running_anki_version(),
         )
@@ -426,18 +429,14 @@ def keep_in_step() -> None:
 
 def send_if_changed() -> None:
     """Send a fresh list if the collection changed since the last one (reviews on the laptop,
-    applied phone answers, a sync). Quick and windowless unless there's audio to make."""
+    applied phone answers, a sync). Quick and windowless: it never makes audio (that's the Make
+    audio button, or closing Anki with auto_voice on); the box shows what still needs it."""
     if not mw.col or mw.col.mod == _last_sent_mod or not in_audio_profile():
         return
 
     def done(pack: dict) -> None:
-        if not pack["cards"]:
-            return
-        voice = bool(setting("auto_voice")) and on_charger()
-        missing = missing_audio(pack) if voice else 0
-        start_send(pack, voice=voice)
-        if missing:
-            tooltip(f"Audio Review: making audio for {missing} cards in the background, then sending.", period=6000)
+        if pack["cards"]:
+            start_send(pack, voice=False)
 
     QueryOp(parent=mw, op=build, success=done).failure(lambda err: print(f"Audio Review: {err}")).run_in_background()
 

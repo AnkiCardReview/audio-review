@@ -109,12 +109,14 @@ def forget_what_phone_has() -> None:
 
 def voice_options() -> dict:
     """How to run the voice, from Audio Review's Settings in Anki (saved in morning.json for the
-    helper): processor threads (0: the gentle default) and whether to use the graphics card."""
+    helper): processor threads (0: the gentle default), whether to use the graphics card, and how
+    many copies of the voice to run on it (0: as many as its memory takes, up to 4)."""
     try:
         saved = json.loads((HOME / "morning.json").read_text())
     except (OSError, ValueError):
         saved = {}
-    return {"threads": int(saved.get("voice_threads") or 0), "gpu": bool(saved.get("voice_gpu"))}
+    return {"threads": int(saved.get("voice_threads") or 0), "gpu": bool(saved.get("voice_gpu")),
+            "copies": int(saved.get("voice_copies") or 0)}
 
 
 # This computer's measured voicing speed, for time estimates (written as clips are made).

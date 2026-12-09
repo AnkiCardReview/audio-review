@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
 import time
 
 from .common import HOME, VOICE_DIR, voice_options
@@ -31,7 +32,10 @@ GPU_PROVIDERS = ("CUDAExecutionProvider",)
 # cuDNN's exhaustive search for the fastest method runs again for every new clip length; its
 # quick heuristic is the better trade for many short clips.
 PROVIDER_OPTIONS = {"CUDAExecutionProvider": {"cudnn_conv_algo_search": "HEURISTIC"}}
-DEVICE_FILE = HOME / "voice-device.json"  # what the voice last ran on, for Settings to show
+DEVICE_FILE = HOME / "voice-device.json"
+# Several copies of the voice can run at once on an NVIDIA card (helper.Ahead); the pronunciation
+# step (1% of the time) takes turns.
+_G2P_LOCK = threading.Lock()  # what the voice last ran on, for Settings to show
 
 
 def threads() -> int:
@@ -163,7 +167,8 @@ def _onnx_engine(gpu: bool = False):
         for line in re.split(r"\n+", text.strip()):
             if not line.strip():
                 continue
-            phonemes, _ = g2p(line)
+            with _G2P_LOCK:  # espeak (for unknown words) isn't safe in two threads at once
+                phonemes, _ = g2p(line)
             if phonemes:
                 audio, _ = model.create(phonemes, voice=VOICE, speed=1.0, is_phonemes=True)
                 out.append(np.asarray(audio, dtype=np.float32))

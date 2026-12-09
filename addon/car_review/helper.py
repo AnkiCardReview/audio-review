@@ -26,6 +26,7 @@ import os
 import subprocess
 import secrets
 import sys
+import threading
 import time
 import traceback
 from pathlib import Path
@@ -33,7 +34,7 @@ from pathlib import Path
 import requests
 
 from .common import (CACHE, HAVE_CACHE, HOME, INBOX, LIST_SENT, PACK, PAIRING, PHONE, RELAY, STATUS, VOICE_SPEED, note_phone, pid_alive,
-                     forget_what_phone_has, load_pairing, pairing_link, this_computer)
+                     forget_what_phone_has, load_pairing, pairing_link, this_computer, voice_options)
 from .pairing import Pairing, join_pairing, new_join_code
 from .power import on_charger
 from .ui import Progress, Stopped, run_with_window
@@ -113,20 +114,139 @@ def wait_for_charger(progress: Progress | None = None, **status) -> None:
     keep_awake(True)
 
 
+def load_voice(voice: Voice, progress: Progress) -> None:
+    if voice.loaded:
+        return
+    progress.phase = "Loading the voice…"
+    progress.event("Loading the voice (on a slow laptop this takes about a minute).", "quiet")
+    started = time.time()
+    progress.run(voice.load)
+    progress.phase = ""
+    progress.event(f"Voice ready ({voice.label}, {time.time() - started:.0f} s).")
+
+
 def make_clip(voice: Voice, text: str, progress: Progress) -> bytes:
     """One clip as mp3, loading the voice first if needed. Raises Stopped as soon as Stop is
     pressed, without waiting for the clip (or the voice) to finish."""
-    if not voice.loaded:
-        progress.phase = "Loading the voice…"
-        progress.event("Loading the voice (on a slow laptop this takes about a minute).", "quiet")
-        started = time.time()
-        progress.run(voice.load)
-        progress.phase = ""
-        progress.event(f"Voice ready ({voice.label}, {time.time() - started:.0f} s).")
+    load_voice(voice, progress)
     started = time.time()
     clip = progress.run(voice.mp3, text)
     note_speed(time.time() - started, voice.label)
     return clip
+
+
+def gpu_copies() -> int:
+    """How many copies of the voice to run on the NVIDIA card: the setting, or else as many as
+    its free memory takes (~0.6 GB each, keeping 1 GB for everything else), at most 4. Measured
+    on an RTX 3060 Ti: 2 copies 1.9x, 4 copies 2.9x, 6-8 copies 3.4x; more than fit slows to a crawl."""
+    chosen = voice_options()["copies"]
+    if chosen:
+        return max(1, chosen)
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True, timeout=10,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        free_mb = int(out.stdout.split()[0])
+    except Exception:  # noqa: BLE001 - no nvidia-smi: a cautious two
+        return 2
+    return max(1, min(4, (free_mb - 1000) // 700))
+
+
+class Ahead:
+    """Clips made ahead of the main loop by more copies of the voice on an NVIDIA card. One copy
+    leaves the card idle most of the time; with several, it stays busy. Each copy takes the next
+    clip in the order the main loop will want them and writes it straight into the audio cache,
+    so a Stop or a newer list loses nothing. The main loop calls wait(fp) for each clip it needs:
+    if a copy has it (or is making it), it waits; otherwise it makes the clip itself, as before.
+    A copy that can't load (not enough memory) just isn't used."""
+
+    def __init__(self, jobs: list[tuple[str, str]], copies: int, label: str, progress: Progress) -> None:
+        self.progress = progress
+        self.label = label
+        self.pending: dict[str, str] = {fp: text for fp, text in jobs if not (CACHE / f"{fp}.mp3").exists()}
+        self.busy: set[str] = set()
+        self.made: set[str] = set()
+        self.alive = copies
+        self.closed = False
+        self.last_done: float | None = None
+        self.cv = threading.Condition()
+        for n in range(copies):
+            threading.Thread(target=self._work, args=(n,), daemon=True).start()
+
+    def _paused(self) -> bool:
+        return self.progress.paused or not on_charger()
+
+    def _work(self, n: int) -> None:
+        try:
+            voice = Voice(gpu=True)
+            voice.load()
+            if voice.device != "graphics card":
+                raise RuntimeError("it couldn't use the graphics card")
+            while True:
+                with self.cv:
+                    while not self.closed and self.pending and (self._paused() and not self.progress.stopped):
+                        self.cv.wait(0.5)
+                    if self.closed or self.progress.stopped or not self.pending:
+                        return
+                    fp, text = next(iter(self.pending.items()))
+                    del self.pending[fp]
+                    self.busy.add(fp)
+                ok = False
+                try:
+                    part = CACHE / f"{fp}.part{n}"
+                    part.write_bytes(voice.mp3(text))
+                    part.replace(CACHE / f"{fp}.mp3")
+                    ok = True
+                except Exception as err:  # noqa: BLE001 - the main loop makes this clip itself
+                    log(f"voice copy {n + 1}: a clip failed: {err}")
+                with self.cv:
+                    self.busy.discard(fp)
+                    if ok:
+                        self.made.add(fp)
+                        now = time.time()
+                        if self.last_done is not None:  # the time between clips is the real speed
+                            note_speed(now - self.last_done, self.label)
+                        self.last_done = now
+                    self.cv.notify_all()
+        except Exception as err:  # noqa: BLE001 - e.g. the card's memory is full: fewer copies
+            log(f"voice copy {n + 1} not used: {err}")
+        finally:
+            with self.cv:
+                self.alive -= 1
+                self.cv.notify_all()
+
+    def wait(self, fp: str) -> bool:
+        """True if a copy made this clip (count it as made here). Raises Stopped on Stop."""
+        with self.cv:
+            while fp in self.busy or (fp in self.pending and self.alive > 0):
+                if self.progress.stopped:
+                    raise Stopped
+                self.cv.wait(0.2)
+            self.pending.pop(fp, None)  # no copy left to make it: the caller does
+            if fp in self.made:
+                self.made.discard(fp)
+                return True
+            return False
+
+    def close(self) -> None:
+        with self.cv:
+            self.closed = True
+            self.pending.clear()
+            self.cv.notify_all()
+
+
+def start_ahead(voice: Voice, jobs: list[tuple[str, str]], progress: Progress) -> Ahead | None:
+    """Several copies of the voice on an NVIDIA card (None on the processor, or for one copy)."""
+    if len(jobs) < 4:
+        return None
+    load_voice(voice, progress)
+    if voice.device != "graphics card":
+        return None
+    copies = gpu_copies()
+    if copies < 2:
+        return None
+    progress.event(f"Making audio with {copies} copies of the voice on the graphics card.", "quiet")
+    return Ahead(jobs, copies, voice.label, progress)
 
 
 def note_speed(secs: float, engine: str) -> None:
@@ -624,6 +744,8 @@ def send(pack_path: Path, progress: Progress) -> None:
                 put_list(pack, ready, pending=len(cards) - len(ready))
                 write_status(state="sending", ready=len(ready), total=len(cards), made=made,
                              elapsed=int(time.time() - started), made_at=pack["made_at"])
+            ahead = start_ahead(voice, [(fp, text) for i in order if i in to_voice for fp, text in clips(cards[i])
+                                        if not outbox.reachable(relay_name(fp))], progress) if to_voice else None
             newer = False
             for i in order:
                 if not progress.checkpoint():
@@ -642,7 +764,8 @@ def send(pack_path: Path, progress: Progress) -> None:
                             wait_for_charger(progress, ready=len(ready_idx), total=len(cards), made=made)
                             if progress.stopped:
                                 raise Stopped
-                            path.write_bytes(make_clip(voice, text, progress))
+                            if not (ahead and ahead.wait(fp) and path.exists()):
+                                path.write_bytes(make_clip(voice, text, progress))
                             made += 1
                             card_made += 1
                             progress.stats["made"] = made
@@ -665,6 +788,8 @@ def send(pack_path: Path, progress: Progress) -> None:
                     put_list(pack, ready, pending=len(cards) - len(ready))
                     write_status(state="sending", ready=len(ready), total=len(cards), made=made,
                                  elapsed=int(time.time() - started), made_at=pack["made_at"])
+            if ahead:
+                ahead.close()
             if newer:
                 continue  # start over with the newer list; finished clips are reused
             ready = [cards[j] for j in sorted(ready_idx)]
@@ -767,13 +892,15 @@ def _prepare(pack_path: Path, progress: Progress) -> None:
     made = 0
     try:
         progress.event(f"{len(cards):,} cards in the list; {total:,} clips still need audio.")
+        ahead = start_ahead(voice, list(todo.items()), progress)
         for fp, text in todo.items():
             if not progress.checkpoint():
                 break
             wait_for_charger(progress, made=made, total=total)
             clip_started = time.time()
             try:
-                (CACHE / f"{fp}.mp3").write_bytes(make_clip(voice, text, progress))
+                if not (ahead and ahead.wait(fp) and (CACHE / f"{fp}.mp3").exists()):
+                    (CACHE / f"{fp}.mp3").write_bytes(make_clip(voice, text, progress))
             except Stopped:
                 break  # the clip being made is dropped; the ones before it are kept
             made += 1
@@ -784,6 +911,8 @@ def _prepare(pack_path: Path, progress: Progress) -> None:
             if made % 20 == 0:
                 write_status(state="preparing audio ahead", made=made, total=total, cards=len(cards),
                              elapsed=int(time.time() - started))
+        if ahead:
+            ahead.close()
         state = "stopped" if progress.stopped else "prepared"
         write_status(state=state, made=made, total=total, cards=len(cards), elapsed=int(time.time() - started))
         progress.finish(f"{made:,} of {total:,} clips made." + (" Stopped early; it carries on next time." if progress.stopped else " Done ✓"))

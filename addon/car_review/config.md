@@ -8,6 +8,8 @@
 
 **auto_voice**: `true` (default) makes missing audio automatically when Anki closes while the computer is plugged in. `false` only makes audio when you use Tools ▸ Audio Review ▸ Make audio for today and tomorrow. Audio is never made on battery.
 
+**voice_copies**: with an NVIDIA graphics card, how many copies of the voice make audio at once. `0` (default) chooses by the card's free memory, up to 4 (each copy needs about 0.6 GB); on an 8 GB card that makes audio about 3 times faster than one copy. `1` uses one copy, as before. Ignored on the processor.
+
 **main_bar**: `true` (default) shows the Audio Review bar under the deck list on Anki's main screen: when cards were last sent, what the phone has downloaded, and buttons for Send to phone, Make audio for today and tomorrow, Check phone and Settings. `false` hides it (everything is still in Tools ▸ Audio Review).
 
 
