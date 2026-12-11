@@ -46,7 +46,7 @@ Press ⏮ twice on a question to go back a card, three times to skip a card that
 
 ## Every day after that
 
-Nothing changes: use Anki as usual. Each time Anki syncs, opens or closes, it sends your due cards. New audio is made after Anki closes, while the computer is plugged in, in a window you can stop. Your answers come back the next time Anki opens or syncs.
+Nothing changes: use Anki as usual. Each time Anki syncs, opens or closes, it sends your due cards. New audio is made when you press **Make audio for today and tomorrow**, or after Anki closes if **Make audio by itself when I close Anki** is on (only while plugged in), in a window you can stop. Anki's Audio Review box says whether today's and tomorrow's cards all have audio. Your answers come back the next time Anki opens or syncs.
 
 ---
 

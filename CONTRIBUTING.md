@@ -83,6 +83,6 @@ The current ONNX engine already works on Macs (CPU), so this is a speed-up, not 
 - Commit with your GitHub noreply email. The license is AGPL v3.
 
 ## Open decisions
-- **Product name:** Audio Review (called Car Review until November 2026; the app moved from `/car-review/` to `/audio-review/`, and the old address forwards). The GitHub org (`AnkiCardReview`) contains "Anki", a trademark; moving to another org would change the app's address again. Not decided yet.
-- **Defaults for new users:** audio is made automatically when plugged in (`auto_voice` on); phone answers are applied only after you click Apply (`auto_apply` off).
+- **Product name:** Audio Review (called Car Review until November 2026; the app moved from `/car-review/` to `/audio-review/`, and the old address forwards). The GitHub org (`AnkiCardReview`) contains "Anki", a trademark. Decided (December 2026): no org rename; the app moves once, before launch, to its own address, audioreviewapp.com (see `dev/launch-plan.md`).
+- **Defaults for new users:** audio is made when Anki closes while plugged in (`auto_voice` on), and never on sync or open; phone answers are applied only after you click Apply (`auto_apply` off).
 - Whether to keep about a week of audio on the phone, and spoken "next card in N minutes" cues.

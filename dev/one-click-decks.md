@@ -13,7 +13,7 @@ on their computer, for decks the shared library covers (AnKing first). Waits for
 | Choose decks | a minute |
 | Voice setup | ~650 MB download (the voice, its speech engine and language tools); 25–30 s on a fast connection |
 | Scan the QR code | a minute |
-| Make audio | ~6 minutes per 100 cards on a laptop, ~2 with NVIDIA: hours for a big deck, a day for all of AnKing |
+| Make audio | ~6 minutes per 100 cards on a laptop, under 1 with NVIDIA (4 copies of the voice): hours for a big deck on a laptop, about two days for all of AnKing |
 
 The voice download and the audio-making are what lose people. Sending lists needs only a small
 Python with `requests` (the pairing's encryption is standard library), not the voice.
@@ -141,7 +141,7 @@ one copy of the voice, assuming a cloud card is about as fast (unmeasured):
 | Storing AnKing plus every change kept (~1.5–2 GB at 24 kbps) | ~$0 (inside R2's free 10 GB) |
 | Downloads | free (R2 has no download charge) |
 | Pack reads: 10,000 / 100,000 / 1,000,000 daily users | ~$0 / ~$5 / ~$80 |
-| Voicing AnKing once on the desktop | ~10 hours of the NVIDIA card (~98,000 clips at 0.37 s); minutes a month after |
+| Voicing AnKing once on the desktop | ~3.5 hours of the NVIDIA card with 4 copies (~98,000 clips at 0.133 s; 10 hours with one); minutes a month after |
 
 ## What to build, in order
 

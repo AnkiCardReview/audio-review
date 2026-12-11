@@ -23,6 +23,7 @@
 | Slow laptop | ONNX, 3 threads (what setup installs; 8 threads no faster) | 1.8 |
 | Desktop | ONNX, processor | ~1 |
 | Desktop | NVIDIA (CUDA) | ~0.37 (about 970 clips in 6 minutes) |
+| Desktop | NVIDIA, 4 copies of the voice (the add-on since 2026-12-11) | 0.133 in the real helper, loading included; the maintainer saw 371 cards in about 45 s |
 | Desktop (RTX 3060 Ti) | NVIDIA, several copies at once (`tools/voice_speed.py`, made-up ~3 s clips) | 1 copy 0.237, 2 copies 0.127, 4 copies 0.082, 6–8 copies 0.069–0.075: **3.4x** with 8 |
 
 Measured 2026-12-06 with `tools/voice_speed.py`: one copy keeps the card only 20–40% busy; 6–8 copies keep it at 90–100%, so the card is then the limit. Inside each clip the voice model is 94% of the time, pronunciation 1%, MP3 5%. Each copy needs ~0.6 GB of the card's memory: 12 copies overfilled 8 GB and slowed to a crawl. Built in December 2026: the add-on runs up to 4 copies on NVIDIA cards (`voice_copies`), 2.65x faster in the real helper. The model file takes one clip at a time (batch size fixed at 1); true batching would need re-exporting it.
@@ -86,3 +87,11 @@ Measured 2026-12-06 with `tools/voice_speed.py`: one copy keeps the card only 20
   - Design skill (`.claude/skills/audio-review-design`) with screenshot tools for the phone and Anki (`tools/phone_screens.mjs`, `tools/anki_screens.py`, `wizard_check.py --dark`). Its first test runs gave a tidier Report a problem window (the description first, one quiet line on what's sent, the same words on the phone) and, in phone v30, a Storage panel that says in one sentence what happens when the phone runs low on space instead of "Kept safe: Not guaranteed".
   - Opening Anki now always sends a fresh list (2026-12-06). Before, it sent only when the collection had changed, so after the pronunciation fix the phone kept a list made by the Anki that was running before the update, and "COPD" and split mnemonics were still heard in the car.
   - Relay deployed with reports (2026-12-05), then their limits lowered so they can never fill D1's free 500 MB: 100 KB each and 100 a day in all (was 300 KB and 300), at most 300 MB over the 30 days they're kept. A real computer report measured 32 KB; the add-on and phone (v31) now cut theirs to 90 KB.
+- **Dec 6–11:**
+  - Plans written: launch (`launch-plan.md`), scale up to a million daily users (`scale-plan.md`), and "pick a deck and it's ready" from a shared library, with cloud voicing (`one-click-decks.md`). The address will be audioreviewapp.com (not bought yet).
+  - Measured how much AnKing changes: 14 months of a tester's Anki backups (fingerprints only) showed ~100–300 cards a month changing what's spoken. A card with a cloze hint of just "?" crashed the speech rules on the way; fixed.
+  - Phone v32: an audio format test (More ▸ *For development: compare audio formats*), blind, for the phone and the car.
+  - NVIDIA cards run up to 4 copies of the voice at once (`tools/voice_speed.py` found one copy left the card idle most of the time): 2.65x faster.
+  - Audio is made only on a button press (or on closing Anki, if that's on), never on sync or open; Anki's box says "✓ Audio ready for today and tomorrow" or how many cards still need it.
+  - Study time counts at most 40 s between answers, in Audio stats and on the phone: a few long stops had been a third of the measured session time.
+  - Parked: phone answers straight to AnkiWeb (not possible), and one-press "apply then sync again" (declined for now).
