@@ -375,6 +375,13 @@ def main() -> None:
     window.close()
     server.shutdown()
 
+    # Audio stats: a stop mid-session isn't study time (each gap between answers counts up to 40 s).
+    from car_review import stats
+    t0 = 1_700_000_000_000
+    session = [(t0 + ms, 1, 3, 1, 30, "Medicine") for ms in (0, 15_000, 45_000, 645_000, 665_000)]
+    check(stats.study_ms(session) == 15_000 + 30_000 + 40_000 + 20_000,
+          "Audio stats count at most 40 s between two answers (a 10-minute stop counts as 40 s)")
+
     col.close(downgrade=False)
     shutil.rmtree(TMP, ignore_errors=True)
     print("All passed" if not failures else f"{len(failures)} failed")

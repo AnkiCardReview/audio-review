@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
-  "build": 1796788653,
+  "build": 1796968406,
   "file": "audio_review.ankiaddon",
-  "size": 217272,
-  "sha256": "ed9dee81c9a25f267ece8daf6087bea3844ad34f36efebf1259fb85715115173",
+  "size": 217571,
+  "sha256": "b2b222ac6bcae876b6bf7ddb5383415ea3093953ecede7a4695f23dcb3e0a056",
   "min_point_version": 241100,
-  "source": "f918397db2c5db85b85942d1f15f004608cfff289fa2b12d5ee16fc2ff22d0f0",
-  "notes": "Audio is no longer made by itself when Anki syncs or opens: press Make audio once a day. The box now says whether today's and tomorrow's cards have audio. NVIDIA graphics cards make audio about 2.5x faster."
+  "source": "92e515f44a82b8df99542b718686f1f85d447f32d754377311ffd4f44ab6f955",
+  "notes": "Audio stats no longer count a stop mid-session as study: at most 40 seconds count between two answers."
 }
