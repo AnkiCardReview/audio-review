@@ -39,7 +39,7 @@ from aqt.utils import askUser, openLink, showInfo, showText, showWarning, toolti
 from . import main_bar, updates, voice_setup
 from .apply import Plan, apply_plan, from_another_collection, plan_grades
 from .builder import build_pack
-from .common import CACHE, HOME, INBOX, PACK, STATUS, voice_speed
+from .common import CACHE, HOME, INBOX, PACK, STATUS, clean_env, voice_speed
 from .power import on_charger
 from .settings import DEFAULTS, HELP_URL, open_settings
 
@@ -128,7 +128,7 @@ def _flags(detached: bool) -> int:
 def run_helper(*args: str) -> subprocess.CompletedProcess:
     """Run a short helper command and wait for it (safe to call from a background op)."""
     return subprocess.run(helper_command(*args), capture_output=True, text=True, timeout=180,
-                          cwd=str(ADDON_DIR.parent), creationflags=_flags(False))
+                          cwd=str(ADDON_DIR.parent), creationflags=_flags(False), env=clean_env())
 
 
 def start_helper(*args: str) -> None:
@@ -136,7 +136,7 @@ def start_helper(*args: str) -> None:
     venv's python.exe is a launcher that starts the real Python, which, detached from any
     console, would open a blank console window of its own."""
     subprocess.Popen(helper_command(*args, windowless=True), cwd=str(ADDON_DIR.parent), creationflags=_flags(True),
-                     start_new_session=sys.platform != "win32")
+                     start_new_session=sys.platform != "win32", env=clean_env())
 
 
 # ---------- Sending ----------

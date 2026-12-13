@@ -80,6 +80,17 @@ HAVE_CACHE = HOME / "have.json"
 PHONE = HOME / "phone.json"
 
 
+# Settings from Anki's own Python that would make the helper's Python load the wrong files. Anki
+# on a Mac runs its own Python, and macOS passes __PYVENV_LAUNCHER__ on to programs it starts.
+ANKI_PYTHON_VARS = ("PYTHONHOME", "PYTHONPATH", "PYTHONEXECUTABLE", "PYTHONSTARTUP", "PYTHONSAFEPATH",
+                    "PYTHONNOUSERSITE", "__PYVENV_LAUNCHER__", "VIRTUAL_ENV")
+
+
+def clean_env() -> dict:
+    """This environment without Anki's Python settings: for starting the helper's Python."""
+    return {k: v for k, v in os.environ.items() if k not in ANKI_PYTHON_VARS}
+
+
 def note_phone(files: dict, uploaded_files: int = 0, uploaded_bytes: int = 0) -> None:
     """Record from one mailbox listing (name -> {size, updated}): audio the phone hasn't
     downloaded yet, its phone answers waiting here, and when it last reported its clips."""

@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
-  "build": 1797130721,
+  "build": 1797132696,
   "file": "audio_review.ankiaddon",
-  "size": 221061,
-  "sha256": "ae462b1eb6916ffbde5f74f7118c607e58d36236d6a876869fc39c088583743f",
+  "size": 221259,
+  "sha256": "22db867ab7d631226ce50b2f8896db4aa26874c7fb7267cbbef163f48fc7c025",
   "min_point_version": 241100,
-  "source": "5b76635a7fae6e445768a8910cf473674fa6005fc7924b58f3d4f97369f9e10f",
-  "notes": "Send to phone now hands the audio straight to your phone while Audio Review is open on it, so nothing waits on the shared mailbox. Anki's syncs only update the card list. Anki's box says how many cards need audio or aren't on the phone yet."
+  "source": "62fe74fa982b25faf01efd5bd1f4ebfd3cfacdec0b79940640bee528af0b2a4a",
+  "notes": "Starts its helper without Anki's own Python settings, which could stop it starting on a Mac."
 }

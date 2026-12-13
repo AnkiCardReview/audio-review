@@ -31,7 +31,7 @@ import zipfile
 from pathlib import Path
 from typing import Callable
 
-from .common import HOME, VENV, VOICE_DIR
+from .common import HOME, VENV, VOICE_DIR, clean_env
 from .voice import MODEL_FILE, VOICES_FILE
 
 ADDON_DIR = Path(__file__).resolve().parent
@@ -170,7 +170,7 @@ def _file_sha256(path: Path) -> str:
 
 def _env() -> dict:
     """Keep uv's Python and settings inside the CarReview folder, away from anything else."""
-    env = dict(os.environ)
+    env = clean_env()  # not Anki's own Python settings
     env.update({
         "UV_PYTHON_INSTALL_DIR": str(HOME / "python"),
         "UV_NO_CACHE": "1",          # nothing extra left behind on disk
@@ -253,7 +253,7 @@ def gpu_engine_installed(python: Path | None = None) -> bool:
     try:
         r = subprocess.run([str(py), "-c", "import onnxruntime as o; print(','.join(o.get_available_providers()))"],
                            capture_output=True, text=True, timeout=120,
-                           creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
+                           creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0, env=clean_env())
     except (OSError, subprocess.SubprocessError):
         return False
     return "CUDAExecutionProvider" in r.stdout
@@ -286,7 +286,7 @@ def install_gpu(report: Report, cancelled: Callable[[], bool] = lambda: False) -
     report("Testing the graphics card…", None)
     check = subprocess.run([str(helper_python()), "-m", f"{ADDON_DIR.name}.helper", "voice-check", "--gpu"],
                            capture_output=True, text=True, timeout=900, cwd=str(ADDON_DIR.parent),
-                           creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
+                           creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0, env=clean_env())
     _log(check.stdout + check.stderr)
     if check.returncode != 0:
         remove_gpu(report, cancelled)
@@ -338,7 +338,7 @@ def installed_engine(python: Path | None = None) -> str | None:
     try:
         r = subprocess.run([str(py), "-m", f"{ADDON_DIR.name}.helper", "engine"], capture_output=True, text=True,
                            timeout=60, cwd=str(ADDON_DIR.parent),
-                           creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
+                           creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0, env=clean_env())
     except (OSError, subprocess.SubprocessError):
         return None
     engine = r.stdout.strip()
@@ -367,7 +367,7 @@ def install(report: Report, cancelled: Callable[[], bool] = lambda: False) -> No
     report("Testing the voice…", None)
     check = subprocess.run([str(helper_python()), "-m", f"{ADDON_DIR.name}.helper", "voice-check"],
                            capture_output=True, text=True, timeout=600, cwd=str(ADDON_DIR.parent),
-                           creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
+                           creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0, env=clean_env())
     _log(check.stdout + check.stderr)
     if check.returncode != 0:
         raise SetupError("The voice was installed but didn't pass its test. See CarReview/setup.log for details.")
