@@ -134,7 +134,14 @@ def run_helper(*args: str) -> subprocess.CompletedProcess:
 def start_helper(*args: str) -> None:
     """Start the helper on its own; it keeps running after Anki closes. Always pythonw.exe: the
     venv's python.exe is a launcher that starts the real Python, which, detached from any
-    console, would open a blank console window of its own."""
+    console, would open a blank console window of its own.
+
+    No sends or audio while an installed update waits for Anki's restart: the helper would run the
+    new files while Anki still runs the old ones (so closing Anki then sends nothing and makes no
+    audio). Small clean-ups (delete-grades, join-cancel) still run."""
+    if updates.installed_now() and args and args[0] in ("send", "prepare"):
+        print(f"Audio Review: not starting the helper ({args[0] if args else ''}) until Anki restarts after the update")
+        return
     subprocess.Popen(helper_command(*args, windowless=True), cwd=str(ADDON_DIR.parent), creationflags=_flags(True),
                      start_new_session=sys.platform != "win32", env=clean_env())
 
@@ -155,6 +162,8 @@ def start_send(pack: dict, voice: bool, window: bool = False, live: bool = False
     without one and shows in the Audio Review box on Anki's main screen. live: Send to phone,
     which hands the audio over while the phone is open."""
     global _last_sent_mod
+    if updates.installed_now():
+        return  # until Anki restarts with the update (start_helper)
     pack["voice_missing"] = voice
     pack["live"] = live
     PACK.parent.mkdir(parents=True, exist_ok=True)
@@ -222,7 +231,11 @@ def build(col) -> dict:
 
 def need_setup() -> bool:
     """True (after offering the settings window) while decks or the voice are still missing, or
-    when Audio Review works in another profile."""
+    when Audio Review works in another profile, or after an update until Anki restarts."""
+    if updates.installed_now():
+        showInfo("Audio Review was just updated. Restart Anki first, then try again: until then the new "
+                 "version isn't fully running.")
+        return True
     if other_profile():
         return True
     if not setting("decks"):
@@ -354,8 +367,9 @@ def on_close() -> None:
     """Send the list when Anki closes. Never blocks closing for more than the few seconds the
     list takes to build, and never raises."""
     try:
-        if not in_audio_profile() or not setting("decks") or not mw.col or not helper_python().exists():
-            return
+        if (not in_audio_profile() or not setting("decks") or not mw.col or not helper_python().exists()
+                or updates.installed_now()):
+            return  # after an update, nothing runs until Anki has restarted with it
         pack = build(mw.col)
         start_send(pack, voice=bool(setting("auto_voice")) and on_charger(), window=True)
     except Exception as err:  # closing Anki must never fail because of Audio Review
@@ -419,7 +433,7 @@ def keep_in_step_soon(delay_ms: int = 5_000) -> None:
 def keep_in_step() -> None:
     global _busy
     if (_busy or _startup_pending or not in_audio_profile() or not mw.col or not setting("decks")
-            or not helper_python().exists()):
+            or not helper_python().exists() or updates.installed_now()):
         return
     if mw.state == "review":  # never change cards under you while you review
         keep_in_step_soon(120_000)

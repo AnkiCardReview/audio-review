@@ -99,7 +99,8 @@ def main() -> None:
     anki_addon.showWarning = lambda text, *a, **k: shown.append("warning: " + text)
     anki_addon.tooltip = lambda text, *a, **k: shown.append(text)
     anki_addon.open_settings = lambda start_at="Welcome", first_run=False: opened.append(start_at)
-    anki_addon.start_send = lambda pack, voice, window=False: sent.append("send")
+    real_start_send = anki_addon.start_send
+    anki_addon.start_send = lambda pack, voice, window=False, live=False: sent.append("send")
     anki_addon.check_grades = lambda mode="manual", then=None: sent.append("check " + mode)
     anki_addon.helper_python = lambda windowless=False: Path(sys.executable)  # "the voice is set up"
     answer = {"yes": False}
@@ -262,6 +263,25 @@ def main() -> None:
           "the box says to restart, with no Update button")
     leftovers = [p for p in Path(tempfile.gettempdir()).glob("audio-review-update-*")]
     check(not leftovers, "the downloaded file is cleaned up")
+    # Until Anki restarts, nothing starts the helper's sends or audio (it would run the new files
+    # while Anki runs the old ones), and the buttons say why.
+    import subprocess as _sp
+    started, real_popen = [], _sp.Popen
+    _sp.Popen = lambda *a, **k: started.append(a)
+    try:
+        anki_addon.start_helper("send", "--pack", "x")
+        anki_addon.start_helper("prepare", "--pack", "x")
+        pack_before = anki_addon.PACK.exists() and anki_addon.PACK.read_text()
+        real_start_send({"cards": [], "made_at": 0}, voice=True, window=True, live=True)
+        shown_before = len(shown)
+        blocked = anki_addon.need_setup()
+    finally:
+        _sp.Popen = real_popen
+    check(not started and (anki_addon.PACK.exists() and anki_addon.PACK.read_text()) == pack_before,
+          "after an update, no send or audio starts until Anki restarts")
+    check(blocked and len(shown) == shown_before + 1 and "Restart Anki first" in shown[-1],
+          "…and Send to phone says to restart Anki first")
+    updates._installed_now = None  # as after the restart
 
     # ---- Report a problem ----
     import platform

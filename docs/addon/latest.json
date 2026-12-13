@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
-  "build": 1797134327,
+  "build": 1797135886,
   "file": "audio_review.ankiaddon",
-  "size": 222666,
-  "sha256": "0ca8fd762e669ae4529d154be992c6c71757a7c420a828120d38eda9c7169eba",
+  "size": 222941,
+  "sha256": "56bceea3d36fe7590f593ecedc5fec3cf60be75626e4f41d67db589c38891b43",
   "min_point_version": 241100,
-  "source": "a5863c2dbd5af547a74a9e5e99421b118f660c7a694770c6e9f9605a18aad0b4",
-  "notes": "Deck tick boxes now show on a Mac, and Play order has a Remove button. On a Mac, voice setup no longer asks to install Apple's developer tools. Updates are also looked for after each Anki sync."
+  "source": "39f11964b5b464b7c1dfa23ee960a9cffa02c268283e7a68211b822efd60a4bf",
+  "notes": "After an update, closing Anki no longer starts a send or makes audio until Anki has restarted with the new version. Deck tick boxes show on a Mac; Play order has a Remove button."
 }
