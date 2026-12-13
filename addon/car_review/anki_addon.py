@@ -38,7 +38,7 @@ from aqt.utils import askUser, openLink, showInfo, showText, showWarning, toolti
 from . import main_bar, updates, voice_setup
 from .apply import Plan, apply_plan, from_another_collection, plan_grades
 from .builder import build_pack
-from .common import CACHE, HOME, INBOX, PACK, STATUS, clean_env, voice_speed
+from .common import CACHE, HOME, INBOX, PACK, STATUS, clean_env, overnight_plan, overnight_speed, voice_options, voice_speed
 from .settings import DEFAULTS, HELP_URL, open_settings
 
 ADDON_DIR = Path(__file__).resolve().parent
@@ -294,9 +294,10 @@ def missing_clips(cards: list[dict]) -> int:
     return sum(1 for n in names if not (CACHE / f"{n}.mp3").exists())
 
 
-def how_long(clips: int) -> str:
-    """'about 6 h 50 min on this computer', from its measured speed."""
-    secs = voice_speed()
+def how_long(clips: int, overnight: bool = False) -> str:
+    """'about 6 h 50 min on this computer', from its measured speed (overnight: Make audio for
+    whole decks, which uses more of the processor; on an NVIDIA card it's the same speed)."""
+    secs = (overnight and not voice_options()["gpu"] and overnight_speed()) or voice_speed()
     if secs is None:
         return ("this computer's speed isn't known yet (it's measured as audio is made; as a guide, "
                 "a slow laptop takes about 5 seconds a clip, a fast desktop under 1)")
@@ -322,12 +323,18 @@ def prepare_whole_decks() -> None:
         box.setWindowTitle("Audio Review: make audio for whole decks")
         box.setText(
             f"Your audio decks have {len(active):,} cards that work as audio. "
-            + (f"<b>{todo:,} clips</b> still need audio: {how_long(todo)}." if todo else "All of them already have audio.")
+            + (f"<b>{todo:,} clips</b> still need audio: {how_long(todo, overnight=True)}." if todo else "All of them already have audio.")
             + "<br><br>Cards are done in the order you'll need them: the next reviews first, then later ones, "
-            "then cards you haven't started yet. It runs in the background at low priority. You can pause or stop it, and it carries on where it stopped next time.")
+            "then cards you haven't started yet. You can pause or stop it, and it carries on where it stopped next time."
+            + "<br><br><b>Best overnight:</b> it uses most of the computer"
+            + (f" ({overnight_plan()['copies']} copies of the voice)" if not voice_options()["gpu"] else "")
+            + ", so start it when you're done for the day. Leave the computer plugged in with the lid open "
+            "(the screen can go dark)."
+            + ("" if voice_options()["gpu"] or overnight_plan().get("tested") else
+               " <i>Settings ▸ Voice ▸ Test speed</i> finds the fastest setting for this computer."))
         include = None
         if extra:
-            include = QCheckBox(f"Also suspended cards: {len(suspended):,} cards, {extra:,} clips ({how_long(extra)})")
+            include = QCheckBox(f"Also suspended cards: {len(suspended):,} cards, {extra:,} clips ({how_long(extra, overnight=True)})")
             box.setCheckBox(include)
         start = box.addButton("Start", QMessageBox.ButtonRole.AcceptRole)
         box.addButton(QMessageBox.StandardButton.Cancel)
@@ -341,7 +348,7 @@ def prepare_whole_decks() -> None:
         remember_settings()  # so the helper uses the current voice settings
         path = HOME / "outbox" / "whole-decks.json"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"cards": chosen}), encoding="utf-8")
+        path.write_text(json.dumps({"cards": chosen, "overnight": True}), encoding="utf-8")
         start_helper("prepare", "--pack", str(path))
         tooltip("Making audio for your whole decks. Progress shows in its own window.", period=8000)
 

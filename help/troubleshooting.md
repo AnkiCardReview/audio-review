@@ -58,6 +58,8 @@ Audio is made on your computer. The first time, it takes about 4 seconds a card 
 - A small window shows progress. You can keep using the computer. On battery it drains faster, so plug in for big batches.
 - Leave the lid open while it works: closing the lid puts the computer to sleep, and no program can stop that. The screen turning off or locking is fine: Audio Review keeps the computer awake until the job is done.
 - While **Send to phone** runs, cards reach the phone every minute or so as their audio is made, so you don't need to wait for the end.
+- **A whole deck, or thousands of cards:** **Tools ▸ Audio Review ▸ Make audio for whole decks** before bed. It uses most of the computer to go faster, so it's meant for when you're done for the day. Once is enough: audio is kept, and later only new or changed cards need it. With **Also suspended cards** ticked, cards you unsuspend later already have audio.
+- **Make it faster:** **Settings ▸ Voice ▸ Test speed** (a few minutes) finds how much of the computer the overnight job can use well, and saves it. Everyday jobs stay gentle either way.
 
 ### "Audio for N more cards is ready on your computer"
 The audio is made but isn't on the phone yet: it only goes while the phone is open. Open Audio Review on the phone, keep its screen on, and press **Send to phone** in Anki.

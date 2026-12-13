@@ -33,8 +33,9 @@ from pathlib import Path
 
 import requests
 
-from .common import (CACHE, HAVE_CACHE, HOME, INBOX, LIST_SENT, PACK, PAIRING, PHONE, RELAY, STATUS, VOICE_SPEED, note_phone, pid_alive,
-                     forget_what_phone_has, load_pairing, pairing_link, this_computer, voice_options)
+from .common import (CACHE, HAVE_CACHE, HOME, INBOX, LIST_SENT, OVERNIGHT, PACK, PAIRING, PHONE, RELAY, STATUS, VOICE_SPEED,
+                     note_phone, pid_alive, forget_what_phone_has, load_pairing, most_copies, overnight_plan,
+                     pairing_link, this_computer, voice_options)
 from .pairing import Pairing, join_pairing, new_join_code
 from .ui import Progress, Stopped, run_with_window
 from .voice import Voice, available_engine
@@ -141,16 +142,20 @@ def gpu_copies() -> int:
 
 
 class Ahead:
-    """Clips made ahead of the main loop by more copies of the voice on an NVIDIA card. One copy
-    leaves the card idle most of the time; with several, it stays busy. Each copy takes the next
+    """Clips made ahead of the main loop by more copies of the voice: on an NVIDIA card (one copy
+    leaves the card idle most of the time; with several, it stays busy), or on the processor for
+    Make audio for whole decks (several copies of a few threads each beat one copy of many: the
+    voice's work on one short clip doesn't spread well over many threads). Each copy takes the next
     clip in the order the main loop will want them and writes it straight into the audio cache,
     so a Stop or a newer list loses nothing. The main loop calls wait(fp) for each clip it needs:
     if a copy has it (or is making it), it waits; otherwise it makes the clip itself, as before.
     A copy that can't load (not enough memory) just isn't used."""
 
-    def __init__(self, jobs: list[tuple[str, str]], copies: int, label: str, progress: Progress) -> None:
+    def __init__(self, jobs: list[tuple[str, str]], copies: int, label: str, progress: Progress,
+                 threads: int | None = None) -> None:
         self.progress = progress
         self.label = label
+        self.threads = threads  # None: on the graphics card; a number: processor threads per copy
         self.pending: dict[str, str] = {fp: text for fp, text in jobs if not (CACHE / f"{fp}.mp3").exists()}
         self.busy: set[str] = set()
         self.made: set[str] = set()
@@ -166,9 +171,9 @@ class Ahead:
 
     def _work(self, n: int) -> None:
         try:
-            voice = Voice(gpu=True)
+            voice = Voice(gpu=self.threads is None, threads=self.threads)
             voice.load()
-            if voice.device != "graphics card":
+            if self.threads is None and voice.device != "graphics card":
                 raise RuntimeError("it couldn't use the graphics card")
             while True:
                 with self.cv:
@@ -192,8 +197,8 @@ class Ahead:
                     if ok:
                         self.made.add(fp)
                         now = time.time()
-                        if self.last_done is not None:  # the time between clips is the real speed
-                            note_speed(now - self.last_done, self.label)
+                        if self.last_done is not None and self.threads is None:  # the real speed
+                            note_speed(now - self.last_done, self.label)  # (overnight's is kept apart)
                         self.last_done = now
                     self.cv.notify_all()
         except Exception as err:  # noqa: BLE001 - e.g. the card's memory is full: fewer copies
@@ -223,18 +228,168 @@ class Ahead:
             self.cv.notify_all()
 
 
-def start_ahead(voice: Voice, jobs: list[tuple[str, str]], progress: Progress) -> Ahead | None:
-    """Several copies of the voice on an NVIDIA card (None on the processor, or for one copy)."""
+def start_ahead(voice: Voice, jobs: list[tuple[str, str]], progress: Progress,
+                overnight: bool = False) -> Ahead | None:
+    """Several copies of the voice on an NVIDIA card, or, for the overnight job (Make audio for
+    whole decks), on the processor as Settings ▸ Voice ▸ Test speed chose. None for one copy."""
     if len(jobs) < 4:
         return None
     load_voice(voice, progress)
     if voice.device != "graphics card":
-        return None
+        plan = overnight_plan()
+        if not overnight or plan["copies"] < 2:
+            return None
+        progress.event(f"Making audio with {plan['copies']} copies of the voice on the processor "
+                       f"({plan['threads']} threads each).", "quiet")
+        return Ahead(jobs, plan["copies"], voice.label, progress, threads=plan["threads"])
     copies = gpu_copies()
     if copies < 2:
         return None
     progress.event(f"Making audio with {copies} copies of the voice on the graphics card.", "quiet")
     return Ahead(jobs, copies, voice.label, progress)
+
+
+def note_overnight_speed(secs: float) -> None:
+    """The overnight job's real speed (seconds a clip over a whole run), for its time estimates."""
+    import os
+
+    plan = dict(overnight_plan(), cores=os.cpu_count() or 4, measured=round(secs, 3))
+    try:
+        OVERNIGHT.write_text(json.dumps(plan))
+    except OSError:
+        pass
+
+
+# Made-up lines for the speed test: about as long as a typical card side.
+TEST_LINES = (
+    "The most common cause of community acquired pneumonia is Streptococcus pneumoniae.",
+    "First line treatment for absence seizures is ethosuximide.",
+    "Beta blockers can hide the warning signs of low blood sugar.",
+    "The femoral nerve supplies the quadriceps and the skin of the front of the thigh.",
+    "High potassium shows peaked T waves on the ECG.",
+    "Metformin's most serious side effect is lactic acidosis.",
+    "The antidote for warfarin is vitamin K, with prothrombin complex concentrate when bleeding.",
+    "Deep, rapid breathing in metabolic acidosis is called Kussmaul breathing.",
+)
+
+
+def speed_test(progress: Progress) -> None:
+    """Settings ▸ Voice ▸ Test speed: how fast this computer makes audio, and the setting for
+    Make audio for whole decks (the overnight job). It runs 1, 2, 3… copies of the voice on the
+    processor side by side, and stops adding copies once one more is barely faster: the
+    processor is then full, or warm enough to slow itself down (every processor does that to
+    protect itself; no program can read its temperature without an administrator's password).
+    It keeps the fewest copies within 10% of the fastest, a little below the limit."""
+    if not take_lock() and not wait_turn(progress):
+        return
+    try:
+        _speed_test(progress)
+    finally:
+        LOCK.unlink(missing_ok=True)
+
+
+def _timed(voices: list[Voice], clips: int, progress: Progress) -> float:
+    """Seconds a clip with these copies working side by side on `clips` clips."""
+    jobs = [TEST_LINES[i % len(TEST_LINES)] for i in range(clips)]
+    lock = threading.Lock()
+    errors: list[Exception] = []
+
+    def work(voice: Voice) -> None:
+        try:
+            while not progress.stopped:
+                with lock:
+                    if not jobs:
+                        return
+                    line = jobs.pop()
+                voice.mp3(line)
+        except Exception as err:  # noqa: BLE001 - reported below
+            errors.append(err)
+
+    started = time.time()
+    threads = [threading.Thread(target=work, args=(v,), daemon=True) for v in voices]
+    for t in threads:
+        t.start()
+    for t in threads:
+        while t.is_alive():
+            if progress.stopped:
+                raise Stopped
+            t.join(0.2)
+    if errors:
+        raise errors[0]
+    return (time.time() - started) / clips
+
+
+def _speed_test(progress: Progress) -> None:
+    import os
+
+    cores = os.cpu_count() or 4
+    per = 2 if cores >= 4 else 1
+    most = most_copies()
+    keep_awake(True)
+    progress.unit = "steps"
+    progress.step(0, most + 1)
+    try:
+        progress.phase = "Loading the voice…"
+        everyday = Voice(gpu=False)
+        progress.run(everyday.load)
+        progress.run(everyday.mp3, "Warm up.")
+        progress.phase = "Everyday speed: one copy of the voice, as while you study…"
+        everyday_secs = progress.run(_timed, [everyday], 8, progress)
+        progress.event(f"Everyday (1 copy, {everyday.label.split(' on ')[-1]}): {everyday_secs:.2f} s a clip.")
+        everyday = None  # its memory goes to the copies
+        progress.step(1, most + 1)
+
+        pool: list[Voice] = []
+        results: dict[int, float] = {}
+        for copies in range(1, most + 1):
+            if not progress.checkpoint():
+                raise Stopped
+            progress.phase = f"Trying {copies} {'copy' if copies == 1 else 'copies'} of the voice side by side…"
+            try:
+                while len(pool) < copies:
+                    voice = Voice(gpu=False, threads=per)
+                    progress.run(voice.load)
+                    progress.run(voice.mp3, "Warm up.")
+                    pool.append(voice)
+            except Stopped:
+                raise
+            except Exception as err:  # noqa: BLE001 - e.g. out of memory: the copies so far are the limit
+                progress.event(f"{copies} copies didn't fit ({str(err)[:120]}); stopping there.", "warn")
+                break
+            # Long enough (about 30 s) for a processor that slows down when warm to show it.
+            guess = min(results.values()) if results else everyday_secs
+            clips = max(4 * copies, min(80, int(30 / max(0.05, guess))))
+            secs = progress.run(_timed, pool, clips, progress)
+            results[copies] = secs
+            progress.event(f"{copies} {'copy' if copies == 1 else 'copies'} of {per} threads: {secs:.2f} s a clip.")
+            progress.step(copies + 1, most + 1)
+            if copies > 1 and secs > min(v for c, v in results.items() if c < copies) * 0.92:
+                break  # not even 8% faster: the processor is full
+        if not results:
+            raise RuntimeError("the voice couldn't run")
+        fastest = min(results.values())
+        chosen = min(c for c, v in results.items() if v <= fastest * 1.1)
+        secs = results[chosen]
+        OVERNIGHT.write_text(json.dumps({"copies": chosen, "threads": per, "secs": round(secs, 3),
+                                         "everyday": round(everyday_secs, 3), "cores": cores,
+                                         "tested": int(time.time())}))
+        progress.phase = ""
+        progress.finish(
+            f"Overnight (Make audio for whole decks): {chosen} {'copy' if chosen == 1 else 'copies'} of the voice, "
+            f"{secs:.2f} s a clip, about {per_thousand(secs)} per 1,000 cards. "
+            f"Everyday (while you study): {everyday_secs:.2f} s a clip, gentle on the computer. Saved ✓")
+    except Stopped:
+        progress.finish("Speed test stopped. Nothing was changed.")
+    except Exception as err:  # noqa: BLE001
+        progress.finish(f"The speed test stopped with an error: {err}", failed=True)
+    finally:
+        keep_awake(False)
+
+
+def per_thousand(secs: float) -> str:
+    """'25 min' or '1 h 10 min': the time for 1,000 cards (2,000 clips) at `secs` a clip."""
+    total = 2000 * secs
+    return f"{round(total / 60)} min" if total < 3600 else f"{int(total // 3600)} h {round(total % 3600 / 60)} min"
 
 
 def note_speed(secs: float, engine: str) -> None:
@@ -1004,9 +1159,10 @@ def _prepare(pack_path: Path, progress: Progress) -> None:
         for fp, text in ((c["q_audio"], c["question"]), (c["a_audio"], c["answer"])):
             if fp not in todo and not (CACHE / f"{fp}.mp3").exists():
                 todo[fp] = text
+    overnight = bool(pack.get("overnight"))  # Make audio for whole decks: the whole processor
     voice = Voice()
     CACHE.mkdir(parents=True, exist_ok=True)
-    be_gentle()
+    be_gentle()  # low priority even overnight: anything else the computer does goes first
     keep_awake(True)
     started = time.time()
     total = len(todo)
@@ -1014,7 +1170,9 @@ def _prepare(pack_path: Path, progress: Progress) -> None:
     made = 0
     try:
         progress.event(f"{len(cards):,} cards in the list; {total:,} clips still need audio.")
-        ahead = start_ahead(voice, list(todo.items()), progress)
+        ahead = start_ahead(voice, list(todo.items()), progress, overnight=overnight)
+        timed_from: float | None = None  # the overnight speed, measured once the copies are loaded
+        timed = 0
         for fp, text in todo.items():
             if not progress.checkpoint():
                 break
@@ -1025,6 +1183,10 @@ def _prepare(pack_path: Path, progress: Progress) -> None:
             except Stopped:
                 break  # the clip being made is dropped; the ones before it are kept
             made += 1
+            if timed_from is None:
+                timed_from = time.time()
+            else:
+                timed += 1
             progress.stats["made"] = made
             progress.event(f"Audio made: “{snippet(text)}” ({time.time() - clip_started:.0f} s)", "quiet",
                            to_log=False)
@@ -1034,6 +1196,8 @@ def _prepare(pack_path: Path, progress: Progress) -> None:
                              elapsed=int(time.time() - started))
         if ahead:
             ahead.close()
+        if overnight and ahead and ahead.threads and timed >= 50 and timed_from:
+            note_overnight_speed((time.time() - timed_from) / timed)
         state = "stopped" if progress.stopped else "prepared"
         write_status(state=state, made=made, total=total, cards=len(cards), elapsed=int(time.time() - started))
         progress.finish(f"{made:,} of {total:,} clips made." + (" Stopped early; it carries on next time." if progress.stopped else " Done ✓"))
@@ -1172,6 +1336,7 @@ def main() -> None:
     pr = sub.add_parser("prepare", help="make audio ahead of time for a list (no upload)")
     pr.add_argument("--pack", type=Path, required=True)
     pr.add_argument("--no-window", action="store_true", help="don't show the progress window")
+    sub.add_parser("speed-test", help="time the voice on this computer and choose the overnight setting (window)")
     sub.add_parser("status", help="print the last progress report")
     sub.add_parser("stop", help="stop the Audio Review job that's running (audio made so far is kept)")
     sub.add_parser("link", help="print the phone pairing link")
@@ -1208,6 +1373,11 @@ def main() -> None:
         # A clip given up on by Stop may still be running on a side thread: don't wait for it.
         sys.stdout.flush()
         sys.stderr.flush()
+        os._exit(0)
+    elif args.cmd == "speed-test":
+        progress = Progress("Audio Review: speed test")
+        run_with_window(progress, speed_test)
+        sys.stdout.flush()
         os._exit(0)
     elif args.cmd == "status":
         print(STATUS.read_text() if STATUS.exists() else "{}")

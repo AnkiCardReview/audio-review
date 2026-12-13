@@ -30,7 +30,7 @@ from aqt.qt import (QAbstractItemView, QCheckBox, QDialog, QFrame, QGroupBox, QH
 from aqt.utils import askUser, openLink, showWarning, tooltip
 
 from . import voice_setup
-from .common import APP_URL, HOME, PAIRING, RELAY, forget_what_phone_has, load_pairing, pairing_link
+from .common import APP_URL, HOME, OVERNIGHT, PAIRING, RELAY, forget_what_phone_has, load_pairing, overnight_plan, pairing_link
 
 APP_URL_FOR_SCREENSHOTS = APP_URL  # the app's address without a pairing code
 
@@ -466,7 +466,7 @@ class SettingsDialog(QDialog):
         speed, speed_layout = group("Speed")
         cores = os.cpu_count() or 4
         threads_row = QHBoxLayout()
-        threads_row.addWidget(QLabel("Use"))
+        threads_row.addWidget(QLabel("<b>Everyday:</b> use"))
         self.threads = QSpinBox()
         self.threads.setRange(1, cores)
         self.threads.setValue(min(cores, int(self.config.get("voice_threads") or 3)))
@@ -475,6 +475,21 @@ class SettingsDialog(QDialog):
         threads_row.addStretch(1)
         speed_layout.addLayout(threads_row)
         speed_layout.addWidget(small("3 leaves the computer free while you study. More helps on a desktop."))
+        test_row = QHBoxLayout()
+        self.overnight_status = QLabel("")
+        self.overnight_status.setWordWrap(True)
+        test_row.addWidget(self.overnight_status, 1)
+        self.test_button = QPushButton("Test speed")
+        self.test_button.setToolTip("Times the voice on this computer for a few minutes and saves the fastest "
+                                    "setting for Make audio for whole decks. Best while you're not using the computer.")
+        self.test_button.clicked.connect(self.test_clicked)
+        test_row.addWidget(self.test_button)
+        speed_layout.addLayout(test_row)
+        speed_layout.addWidget(small(
+            "Make audio for whole decks runs several copies of the voice at once, for overnight. "
+            "Test speed finds how many this computer handles well."))
+        self.overnight_seen = None
+        self.refresh_overnight()
         self.gpu_status = text("Graphics card: checking…")
         speed_layout.addWidget(self.gpu_status)
         gpu_row = QHBoxLayout()
@@ -556,6 +571,7 @@ class SettingsDialog(QDialog):
                                       + (" (PyTorch engine)" if self.engine == "torch" else ""))
             self.voice_button.setText("Reinstall the voice")
             self.refresh_gpu()
+            self.refresh_overnight()
         else:
             self.voice_status.setText("<b>Not set up yet.</b>")
             self.voice_button.setText("Set up the voice")
@@ -584,6 +600,43 @@ class SettingsDialog(QDialog):
             self.footer_text.setText(f"<span style='color:#c0392b'>{voice_setup.supported()}</span>")
         else:
             self.footer_text.setText("Checking the voice…")
+
+    def refresh_overnight(self) -> None:
+        try:
+            seen = OVERNIGHT.stat().st_mtime
+        except OSError:
+            seen = 0
+        if seen == self.overnight_seen:
+            return
+        self.overnight_seen = seen
+        plan = overnight_plan()
+        copies = f"{plan['copies']} {'copy' if plan['copies'] == 1 else 'copies'} of the voice"
+        secs = plan.get("measured") or plan.get("secs")
+        if plan.get("tested"):
+            self.overnight_status.setText(f"<b>Overnight:</b> {copies}, {secs:.2f} s a clip (tested)."
+                                          + (f" Everyday: {plan['everyday']:.2f} s a clip." if plan.get("everyday") else ""))
+            self.test_button.setText("Test again")
+        else:
+            self.overnight_status.setText(f"<b>Overnight:</b> {copies} (a cautious guess: not tested yet)."
+                                          + (f" Last run: {secs:.2f} s a clip." if secs else ""))
+
+    def test_clicked(self) -> None:
+        if job.running:
+            return
+        if not self.engine:
+            showWarning("Set up the voice first.", parent=self)
+            return
+        if not askUser("Test how fast this computer makes audio? It takes a few minutes and keeps the "
+                       "computer busy, so it's best while you're not using it (plugged in). It shows in its "
+                       "own window, with Stop. Nothing is sent and no card's audio is changed.", parent=self):
+            return
+        from .anki_addon import start_helper
+        try:
+            start_helper("speed-test")
+        except RuntimeError as err:
+            showWarning(str(err), parent=self)
+            return
+        tooltip("Audio Review: the speed test is running in its own window.", period=6000)
 
     def refresh_gpu(self) -> None:
         nvidia = any("nvidia" in c.lower() for c in self.cards)

@@ -130,6 +130,64 @@ def voice_options() -> dict:
             "copies": int(saved.get("voice_copies") or 0)}
 
 
+# How Make audio for whole decks (the overnight job) runs on the processor: several copies of the
+# voice side by side. Set by Settings ▸ Voice ▸ Test speed (helper speed-test); until then a
+# moderate default from the cores and memory. Everyday jobs keep one gentle copy (voice.threads).
+OVERNIGHT = HOME / "voice-overnight.json"
+COPY_GB = 0.7  # memory one copy of the voice takes, with room to spare
+
+
+def memory_gb() -> float:
+    """This computer's memory, or 8 if it can't be read."""
+    try:
+        if sys.platform == "win32":
+            class Status(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+            st = Status()
+            st.dwLength = ctypes.sizeof(Status)
+            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st))
+            return st.ullTotalPhys / 1e9
+        if sys.platform == "darwin":
+            import subprocess
+            return int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True,
+                                      timeout=10).stdout) / 1e9
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1e9
+    except Exception:  # noqa: BLE001
+        return 8.0
+
+
+def most_copies() -> int:
+    """The most copies worth trying: about one per two processor threads (two threads each), as
+    memory allows (keeping 3 GB for everything else), at most 6."""
+    by_cores = max(1, (os.cpu_count() or 4) // 2)
+    by_memory = max(1, int((memory_gb() - 3) / COPY_GB))
+    return max(1, min(6, by_cores, by_memory))
+
+
+def overnight_plan() -> dict:
+    """{copies, threads, secs, tested}: the speed test's choice for this computer, or a moderate
+    default (half the copies worth trying) before any test."""
+    cores = os.cpu_count() or 4
+    try:
+        saved = json.loads(OVERNIGHT.read_text())
+        if saved.get("cores") == cores and saved.get("copies"):
+            return saved
+    except (OSError, ValueError):
+        pass
+    return {"copies": max(1, most_copies() // 2), "threads": 2 if cores >= 4 else 1, "secs": None, "tested": 0}
+
+
+def overnight_speed() -> float | None:
+    """Seconds a clip for Make audio for whole decks on the processor: from a whole run, or else
+    the speed test; None before either."""
+    plan = overnight_plan()
+    return plan.get("measured") or plan.get("secs")
+
+
 # This computer's measured voicing speed, for time estimates (written as clips are made).
 VOICE_SPEED = HOME / "voice-speed.json"
 

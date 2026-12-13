@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
-  "build": 1797136096,
+  "build": 1797138347,
   "file": "audio_review.ankiaddon",
-  "size": 221581,
-  "sha256": "b665c1d7dfde418c1c49b406d86fbbc5f6ce0768d8d966a6341496b03ba9f4a2",
+  "size": 226180,
+  "sha256": "1edd163e86959d237cd9324fc3517fb99425a3a0a2c15236fdd44f050ce14d4a",
   "min_point_version": 241100,
-  "source": "940fa567e33f9fde828545624836e6c4c9a5a9ceb1f87c7be41605965f400df3",
-  "notes": "Audio is made whether or not the computer is plugged in: Send to phone no longer skips it on battery. After an update, nothing is sent or made until Anki restarts. Deck tick boxes show on a Mac."
+  "source": "fd411173ece1302be48d9a0dfa6e1db5fc189f3bd70d22efda0a0dbea50b45f7",
+  "notes": "Make audio for whole decks now uses more of the computer (meant for overnight), and Settings \u25b8 Voice \u25b8 Test speed finds how much it can use well. Everyday audio stays gentle."
 }

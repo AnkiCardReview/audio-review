@@ -60,16 +60,17 @@ def available_engine() -> str | None:
 class Voice:
     """Kokoro Heart, loaded on first use."""
 
-    def __init__(self, gpu: bool | None = None) -> None:
+    def __init__(self, gpu: bool | None = None, threads: int | None = None) -> None:
         self.engine = available_engine()
         self._speak = None
         self.gpu = voice_options()["gpu"] if gpu is None else gpu
         self.device = "processor"
+        self.threads = threads  # None: the Settings choice (threads()); a number: overnight copies
 
     @property
     def label(self) -> str:
         """'onnx on the graphics card' or 'onnx on 3 processor threads' (speeds are kept per label)."""
-        on = "the graphics card" if self.device == "graphics card" else f"{threads()} processor threads"
+        on = "the graphics card" if self.device == "graphics card" else f"{self.threads or threads()} processor threads"
         return f"{self.engine} on {on}"
 
     @property
@@ -78,7 +79,7 @@ class Voice:
 
     def load(self) -> None:
         if self.engine == "onnx":
-            self._speak, self.device = _onnx_engine(self.gpu)
+            self._speak, self.device = _onnx_engine(self.gpu, self.threads)
         elif self.engine == "torch":
             self._speak = _torch_engine()
         else:
@@ -116,7 +117,7 @@ def _torch_engine():
     return lambda text: [a.numpy() for _, _, a in pipeline(text, voice=VOICE, speed=1.0)]
 
 
-def _onnx_engine(gpu: bool = False):
+def _onnx_engine(gpu: bool = False, nthreads: int | None = None):
     """(speak, device). With gpu, tries the graphics card first and checks it can really make a
     clip; if not (no such engine, an old card, a driver problem), the processor is used."""
     import numpy as np
@@ -129,7 +130,7 @@ def _onnx_engine(gpu: bool = False):
 
     def model_on(provider: str):
         options = ort.SessionOptions()
-        options.intra_op_num_threads = threads()
+        options.intra_op_num_threads = nthreads or threads()
         options.inter_op_num_threads = 1
         first = (provider, PROVIDER_OPTIONS[provider]) if provider in PROVIDER_OPTIONS else provider
         session = ort.InferenceSession(str(VOICE_DIR / MODEL_FILE), options, providers=[first, "CPUExecutionProvider"])
@@ -155,11 +156,12 @@ def _onnx_engine(gpu: bool = False):
                 model, note = None, f"the graphics card couldn't run the voice ({str(err)[:160]})"
     if model is None:
         model = model_on("CPUExecutionProvider")
-    try:
-        DEVICE_FILE.write_text(json.dumps({"device": device, "provider": provider if device != "processor" else None,
-                                           "note": note, "threads": threads(), "at": int(time.time())}))
-    except OSError:
-        pass
+    if not nthreads:  # not for an overnight copy: Settings shows what the everyday voice runs on
+        try:
+            DEVICE_FILE.write_text(json.dumps({"device": device, "provider": provider if device != "processor" else None,
+                                               "note": note, "threads": threads(), "at": int(time.time())}))
+        except OSError:
+            pass
 
     def speak(text: str):
         out = []
