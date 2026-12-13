@@ -61,7 +61,7 @@ Order matters: `_drop_repeated_abbreviation` runs before letters are spelled out
   "Pharmacology"). Delete `local/` files with card text when done.
 - Never touch the real collection: the tools use temp copies (`tools/collection_copy.py`).
 - `speech.py` runs inside Anki: standard library only.
-- CI runs the speech rules (`.github/workflows/checks.yml`, "Speech rules"); keep `speech_check.py`
-  passing.
+- The hand-run GitHub checks include the speech rules (`.github/workflows/checks.yml`); keep
+  `speech_check.py` passing locally.
 - Then follow the audio-review-release skill: speech.py is add-on code, so it needs a test build.
 - Record what was measured in `dev/how-it-works.md` (the Pronunciation note) and the roadmap history.

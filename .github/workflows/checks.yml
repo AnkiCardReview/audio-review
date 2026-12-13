@@ -1,12 +1,10 @@
-# Audio Review on a Mac and on Windows, from nothing, for every push to main (and by hand from
-# the Actions tab). Made-up cards only; nothing from anyone's collection, no secrets.
+# Audio Review on a Mac and on Windows, from nothing. By hand only (Actions ▸ Checks ▸ Run
+# workflow, or `gh workflow run Checks`): a full run is heavy, and most pushes don't need it
+# (the maintainer's call, December 2026: test locally on Windows and the Mac instead). Made-up cards only; nothing from anyone's collection, no secrets.
 # What each step checks: tools/platform_check.py and dev/testing.md.
 name: Checks
 
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:

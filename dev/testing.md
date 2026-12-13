@@ -61,7 +61,7 @@ For problem reports, put `REPORTS_KEY=<any long text>` in `relay/.dev.vars` (git
 - After a push, check the live version: `curl -s https://ankicardreview.github.io/audio-review/app.js | grep APP_VERSION` (usually 1–2 minutes).
 
 ## On a Mac and on Windows: GitHub Actions
-`.github/workflows/checks.yml` runs on every push to main, on pull requests, and by hand (Actions ▸ Checks ▸ Run workflow), on `macos-latest` (Apple silicon) and `windows-latest`:
+`.github/workflows/checks.yml` runs **by hand only** (Actions ▸ Checks ▸ Run workflow, or `gh workflow run Checks`; until December 2026 it ran on every push), on `macos-latest` (Apple silicon) and `windows-latest`. Worth a run before a release that changes voice setup, the helper or anything Mac-specific; otherwise test locally, on Windows here and on the maintainer's Mac (`python tools/platform_check.py` runs the same steps on either):
 1. `package_addon.py --check`: a warning (not a failure) if the add-on changed since the last test build.
 2. A local relay (wrangler), then `platform_check.py --relay`: voice setup, audio, the next day's list, two computers.
 3. `wizard_check.py` and `addon_check.py` off-screen with `aqt[qt6]` from PyPI: the settings window (with screenshots), one profile, updates.
