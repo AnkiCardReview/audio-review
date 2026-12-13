@@ -46,13 +46,13 @@ Press ⏮ three times quickly while the question is playing (twice goes back to 
 
 ## Cards and audio
 
-### The phone says "Waiting for your first audio list"
+### The phone says "Waiting for your first cards"
 Your computer hasn't sent anything yet. On the computer:
 1. Check the Audio Review box under your decks: it says what's missing (decks, the voice or the phone).
 2. Open Audio Review on the phone and keep its screen on.
 3. In Anki, press **Send to phone** (in the box, or **Tools ▸ Audio Review ▸ Send to phone**).
 
-### "N more cards are waiting for audio on your computer" / no audio yet
+### "N more cards need audio on your computer" / no audio yet
 Audio is made on your computer, and only while it's plugged in. The first time, it takes about 4 seconds a card on a slow laptop, well under a second with an NVIDIA graphics card; after that only new cards need audio.
 - Plug the computer in, open Audio Review on the phone, then press **Send to phone** in Anki: it makes the audio, then sends it. For many cards, press **Make audio for today and tomorrow** first and let it run (say overnight), then **Send to phone** with the phone open.
 - A small window shows progress. You can keep using the computer. If the window says *Paused: on battery*, plug in.

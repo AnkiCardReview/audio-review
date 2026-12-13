@@ -12,8 +12,9 @@ Free and open source. No account, no app store, no subscription. Anki on Windows
 
 1. **Install the add-on** ([download](https://ankicardreview.github.io/audio-review/addon/audio_review.ankiaddon), double-click, restart Anki).
 2. **Choose your decks and scan a QR code** with your phone. The voice downloads by itself meanwhile.
-3. **Tap Start and put the phone away.** ⏭ = hear the answer, then **Good**. ⏮ = **Again**.
-4. **Anki applies your answers** the next time it opens or syncs, after showing you what they'll do.
+3. **Send the audio:** open Audio Review on your phone, then press **Send to phone** in Anki. Your computer makes the audio and hands it straight to the phone. Do this once a day, say the evening before.
+4. **Tap Start and put the phone away.** ⏭ = hear the answer, then **Good**. ⏮ = **Again**.
+5. **Anki applies your answers** the next time it opens or syncs, after showing you what they'll do.
 
 Full walk-through: **[Getting started](help/setup.md)** (about 5 minutes).
 
