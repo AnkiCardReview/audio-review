@@ -5,6 +5,14 @@ code, and the phone is ready to play within minutes, with no voice download and 
 on their computer, for decks the shared library covers (AnKing first). Waits for: the audio format
 (format test), the domain, AnKing's OK, and a card on Cloudflare for R2.
 
+**Parked (December 2026), by the maintainer's decision:** no shared library for decks someone else
+owns until that owner agrees. AnkiHub's terms (community.ankihub.net/tos, January 2025) license
+shared decks "for personal studies" and forbid reproducing "any portion" of the content, including
+"derived artifacts". Audio each user's own computer makes from their own copy, sent encrypted only
+to their own phone, is personal study and stays the design. Asking AnKing is possible later (after
+the beta, with real numbers); until then, users make their own audio. The design below stands for
+decks whose owners agree.
+
 ## Today, and where the time goes
 
 | Step | Today |
