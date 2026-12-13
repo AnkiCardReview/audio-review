@@ -390,9 +390,9 @@ class SettingsDialog(QDialog):
         self.auto_voice = QCheckBox("Make audio by itself when I close Anki (only while plugged in)")
         self.auto_voice.setChecked(bool(self.config.get("auto_voice")))
         layout.addWidget(self.auto_voice)
-        layout.addWidget(small("It runs in a window you can stop. Off: audio is only made when you press "
-                               "<b>Make audio for today and tomorrow</b>. Turn it off on a slow computer if "
-                               "another of your computers makes the audio."))
+        layout.addWidget(small("It runs in a window you can stop, and the audio goes to your phone at your next "
+                               "<b>Send to phone</b>. Off: audio is only made when you press Send to phone or "
+                               "Make audio. Turn it off on a slow computer if another of your computers makes the audio."))
 
         self.auto_apply = QCheckBox("Apply my phone answers without asking")
         self.auto_apply.setChecked(bool(self.config.get("auto_apply")))
@@ -766,7 +766,7 @@ class SettingsDialog(QDialog):
         self.summary = text("")
         layout.addWidget(self.summary)
         row = QHBoxLayout()
-        self.prepare_button = QPushButton("Make today's audio now")
+        self.prepare_button = QPushButton("Send to phone now")
         self.prepare_button.clicked.connect(self.prepare_now)
         row.addWidget(self.prepare_button)
         row.addStretch(1)
@@ -789,21 +789,22 @@ class SettingsDialog(QDialog):
         self.done_heading.setText(f"<h2 style='margin:0 0 4px 0'>{'3. You’re all set' if ready else '3. Almost done'}</h2>")
         self.checklist.setText("".join(checks))
         self.summary.setText(
-            "<b>From now on</b><br>Close or sync Anki, and your cards go to your phone (new audio is made then, "
-            "while plugged in). On the phone, tap <b>Sync</b>, then <b>Start</b>. Your answers come back the "
-            f"next time Anki syncs. <a href='{SETUP_GUIDE}'>Guide</a>")
+            "<b>From now on</b><br>Your phone's card list updates when Anki syncs, opens or closes. For new "
+            "audio, open Audio Review on your phone, then press <b>Send to phone</b> here: it makes any missing "
+            "audio and hands it straight to the phone. On the phone, tap <b>Start</b>. Your answers come back "
+            f"the next time Anki syncs. <a href='{SETUP_GUIDE}'>Guide</a>")
         self.prepare_button.setEnabled(bool(decks) and voice_ok)
         self.prepare_hint.setText(
-            "<span style='color:palette(placeholder-text)'>Or start now: the first audio takes a while, in its own "
-            "window, and you can keep using the computer.</span>" if voice_ok else
-            "<span style='color:palette(placeholder-text)'>Once the voice is ready. Or just close Anki later: "
-            "the audio is made then.</span>")
+            "<span style='color:palette(placeholder-text)'>Keep Audio Review open on your phone, screen on: it "
+            "receives the audio as it's made. The first time takes a while (a progress window shows it).</span>"
+            if voice_ok else
+            "<span style='color:palette(placeholder-text)'>Once the voice is ready.</span>")
 
     def prepare_now(self) -> None:
         from . import anki_addon
 
         self.save(close=False)
-        anki_addon.prepare_audio()
+        anki_addon.send_to_car()
 
     # ----- saving -----
     def collect(self) -> dict:
@@ -845,7 +846,8 @@ class SettingsDialog(QDialog):
             if not cfg["decks"]:
                 tooltip("Audio Review: saved. No decks are chosen, so nothing goes to your phone yet.", period=6000)
             elif self.first_run:
-                tooltip("Audio Review is set up. Close or sync Anki and your cards go to your phone.", period=6000)
+                tooltip("Audio Review is set up. For new audio: open Audio Review on your phone, then press Send to phone.",
+                        period=8000)
             else:
                 tooltip("Audio Review settings saved.", period=3000)
 

@@ -10,7 +10,8 @@ In a throwaway CarReview folder (CAR_REVIEW_HOME), with made-up cards only:
   3. The next day's list: a made-up collection ("Medicine", 24 cloze cards: 8 due today, 8
      tomorrow) with an older Anki engine in the helper's Python, so the helper has to replace it
      with the version in morning.json, as after an Anki update.
-  4. With --relay: two pretend computers and one phone (tools/two_computers_check.py).
+  4. With --relay: two pretend computers and one phone (tools/two_computers_check.py), and Send to phone
+     with a pretend phone (tools/live_send_check.py).
 
 Needs only Python 3.9+ with `requests`. Results go to --out: results.json, results.md, the
 logs and one clip to listen to. On GitHub the table also shows on the run's summary page.
@@ -206,16 +207,16 @@ def next_day_step(out: Path) -> None:
            f"Anki's engine {OLD_ANKI} → {engine} (want {NEW_ANKI})")
 
 
-def two_computers_step(relay: str) -> None:
+def relay_step(relay: str, script: str, label: str, python: str = sys.executable) -> None:
     started = time.time()
     env = dict(os.environ, HELPER_PYTHON=str(voice_setup.helper_python()), RELAY_URL=relay)
     env.pop("CAR_REVIEW_HOME", None)
-    r = subprocess.run([sys.executable, str(ROOT / "tools" / "two_computers_check.py")], env=env, capture_output=True,
+    r = subprocess.run([python, str(ROOT / "tools" / script)], env=env, capture_output=True,
                        text=True, timeout=900, encoding="utf-8", errors="replace")
     print(r.stdout[-3000:], r.stderr[-2000:])
     passes = sum(line.startswith("PASS") for line in r.stdout.splitlines())
     fails = [line[5:] for line in r.stdout.splitlines() if line.startswith("FAIL")]
-    record("Two computers, one phone (local relay)", r.returncode == 0 and not fails, time.time() - started,
+    record(label, r.returncode == 0 and not fails, time.time() - started,
            f"{passes} checks passed" + (f"; failed: {'; '.join(fails)}" if fails else "")
            + ("" if r.returncode == 0 else f"; exit code {r.returncode}"))
 
@@ -253,7 +254,9 @@ def main() -> None:
             clips_step(args.out)
             next_day_step(args.out)
             if args.relay:
-                two_computers_step(args.relay)
+                relay_step(args.relay, "two_computers_check.py", "Two computers, one phone (local relay)")
+                relay_step(args.relay, "live_send_check.py", "Send to phone with the phone open (local relay)",
+                           python=str(voice_setup.helper_python()))
     finally:
         write_results(args.out)
         if not args.keep:

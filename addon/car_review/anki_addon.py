@@ -8,11 +8,13 @@ Automatic:
   grades are picked up the same way and a fresh list goes to the phone if your cards changed;
   after a review session on the laptop a fresh list goes out, so the phone never replays cards
   you've already done here.
-- These sends never make audio: that's a button (Make audio for today and tomorrow), and the
-  Audio Review box says whether the coming days' cards all have audio.
-- When Anki closes: send the audio list (today plus the next few days, and the next day's exact
-  cards) to your phone. This is quick: only cards that already have audio are sent. If
-  "auto_voice" is on and the laptop is plugged in, missing audio is made too, after Anki has closed.
+- These sends update the phone's card list only: they never make audio and never upload it. Audio
+  goes to the phone on Send to phone, live while Audio Review is open on the phone (helper.py,
+  LIVE_WINDOW), so nothing big ever waits on the shared relay. The Audio Review box says whether
+  the coming days' cards all have audio, and how many are on the phone.
+- When Anki closes: send the list (today plus the next few days, and the next day's exact cards).
+  If "auto_voice" is on and the laptop is plugged in, missing audio is made too, after Anki has
+  closed; it goes to the phone at the next Send to phone.
 
 Anki's main screen has an Audio Review bar (main_bar.py): what was last sent and what the phone has
 picked up, what's running now (with Stop), and Send to phone, Make audio for today and tomorrow, Check phone and Settings buttons.
@@ -147,15 +149,17 @@ def missing_audio(pack: dict) -> int:
 _last_sent_mod = None  # the collection's modified time when the last list was sent
 
 
-def start_send(pack: dict, voice: bool, window: bool = False) -> None:
+def start_send(pack: dict, voice: bool, window: bool = False, live: bool = False) -> None:
     """Hand the list to the helper. Making audio always shows a window, and so does anything that
     runs after Anki closes (window=True). A quick send while Anki is open (a few seconds) runs
-    without one and shows in the Audio Review box on Anki's main screen."""
+    without one and shows in the Audio Review box on Anki's main screen. live: Send to phone,
+    which hands the audio over while the phone is open."""
     global _last_sent_mod
     pack["voice_missing"] = voice
+    pack["live"] = live
     PACK.parent.mkdir(parents=True, exist_ok=True)
     PACK.write_text(json.dumps(pack), encoding="utf-8")
-    quiet = not window and not (voice and missing_audio(pack))
+    quiet = not window and not live and not (voice and missing_audio(pack))
     remember_settings()  # before the helper starts: it reads them for the next day's list
     start_helper("send", "--pack", str(PACK), *(["--no-window"] if quiet else []))
     try:
@@ -241,7 +245,8 @@ def no_cards_message(pack: dict) -> str:
 
 
 def send_to_car() -> None:
-    """Quick send: only cards that already have audio."""
+    """Send to phone: make any missing audio (while plugged in), then hand it to the phone while
+    Audio Review is open on it. Only what the phone doesn't have goes, a little at a time."""
     if need_setup():
         return
 
@@ -249,11 +254,12 @@ def send_to_car() -> None:
         if not pack["cards"]:
             showInfo(no_cards_message(pack))
             return
-        start_send(pack, voice=False)
+        plugged = on_charger()
+        start_send(pack, voice=plugged, window=True, live=True)
         missing = missing_audio(pack)
-        tooltip(f"Sending {len(pack['cards']) - missing} cards to your phone."
-                + (f" {missing} still need audio (Tools ▸ Audio Review ▸ Make audio for today and tomorrow)." if missing else ""),
-                period=8000)
+        tooltip("Open Audio Review on your phone and keep its screen on: the audio goes straight to it."
+                + (f" {missing} cards need audio first: plug in to make it." if missing and not plugged else ""),
+                period=10000)
 
     QueryOp(parent=mw, op=build, success=done).with_progress("Building the card list…").run_in_background()
 
@@ -273,8 +279,8 @@ def prepare_audio() -> None:
             return
         missing = missing_audio(pack)
         start_send(pack, voice=True, window=True)  # pressed by hand: always show what it's doing
-        tooltip(f"Making audio for {missing} cards, then sending {len(pack['cards'])} to your phone. "
-                "Progress shows in its own window.", period=8000)
+        tooltip(f"Making audio for {missing} cards, in its own window. Then, to put it on your phone: open "
+                "Audio Review on the phone and press Send to phone.", period=10000)
 
     QueryOp(parent=mw, op=build, success=done).with_progress("Building the card list…").run_in_background()
 
@@ -468,7 +474,7 @@ def remind_about_audio() -> None:
         missing = missing_audio(pack)
         if missing:
             tooltip(f"Audio Review: {missing} cards in the next {int(setting('days_ahead')) + 1} days have no audio yet. "
-                    "When plugged in: Tools ▸ Audio Review ▸ Make audio for today and tomorrow.", period=12000)
+                    "When plugged in, open Audio Review on your phone and press Send to phone.", period=12000)
 
     QueryOp(parent=mw, op=build, success=done).run_in_background()
 
@@ -766,7 +772,10 @@ def show_status() -> None:
     if "ready" in s:
         lines.append(f"Cards on the phone: {s.get('ready', 0)} of {s.get('total', 0)}")
     if s.get("unvoiced"):
-        lines.append(f"Cards still without audio: {s['unvoiced']} (Tools ▸ Audio Review ▸ Make audio for today and tomorrow)")
+        lines.append(f"Cards still without audio: {s['unvoiced']} (plugged in, Send to phone makes them)")
+    if s.get("unsent"):
+        lines.append(f"Cards with audio here, not on the phone yet: {s['unsent']} (open Audio Review on the phone, "
+                     "then press Send to phone)")
     lines.append(f"New audio made: {s.get('made', 0)} clips in {mins} min")
     lines.append("Every list also holds the next day's cards, made by Anki's scheduler, and the phone "
                  "switches to them when Anki's day changes. Sync or close Anki after your last review of the day.")

@@ -95,7 +95,7 @@ def _sent_line() -> str:
     ready, total = s.get("ready", 0), s.get("total", 0)
     made = s.get("made", 0)
     if not s:
-        return "<b>Nothing sent yet.</b> Close or sync Anki, or press Send to phone."
+        return "<b>Nothing sent yet.</b> Open Audio Review on your phone, then press Send to phone."
     if state == "error":
         return (f"<b class=crb-warn>⚠ The last send stopped</b> ({_when(s.get('updated', 0))}): "
                 f"{html.escape(str(s.get('error', ''))[:160])}")
@@ -108,12 +108,12 @@ def _sent_line() -> str:
     if state.startswith("paused"):
         return f"<b>Paused: plug in</b> to make audio ({ready:,} of {total:,} cards on the phone so far)."
     if state == "sending" and _helper_running():
-        return (f"<b>Sending now…</b> {ready:,} of {total:,} cards ready"
+        return (f"<b>Sending now…</b> {ready:,} of {total:,} cards on the phone"
                 + (f", {made:,} new clips made" if made else ""))
     if state == "sending":  # the helper stopped without saying (closed, crashed)
         return f"<b>The last send didn't finish</b> ({_when(s.get('updated', 0))}). Press Send to phone."
     line = (f"<b>{'Up to date' if s.get('unchanged') else 'Sent'} {_when(s.get('updated', 0))}</b>: "
-            f"{ready:,} of {total:,} cards ready on the phone")  # what's missing: _ready_line
+            f"{ready:,} of {total:,} cards on the phone")  # what's missing: _ready_line
     if state == "stopped":
         line += " (stopped early)"
     return line + "."
@@ -129,11 +129,17 @@ def _ready_line() -> str:
     if datetime.fromtimestamp(s.get("updated", 0)).date() != datetime.now().date():
         return (f"<div class=crb-ready>Audio for {days}: not checked today. "
                 "<span class=crb-dim>Sync Anki or press Send to phone.</span></div>")
-    unvoiced = s.get("unvoiced", 0)
+    unvoiced, unsent = s.get("unvoiced", 0), s.get("unsent", 0)
+    if unsent and not unvoiced:
+        return (f"<div class=crb-ready>⚠ {unsent:,} card{'s' * (unsent != 1)} aren't on your phone yet "
+                "(their audio is ready here). <span class=crb-dim>Open Audio Review on your phone, "
+                "then press Send to phone.</span></div>")
     if not unvoiced:
-        return f"<div class='crb-ready crb-ok'>✓ Audio ready for {days}</div>"
+        return f"<div class='crb-ready crb-ok'>✓ Audio ready for {days}, all on your phone</div>"
     return (f"<div class=crb-ready>⚠ {unvoiced:,} card{'s' * (unvoiced != 1)} need audio for {days}. "
-            f"<span class=crb-dim>Press {html.escape(_audio_label())}.</span></div>")
+            "<span class=crb-dim>Open Audio Review on your phone and press Send to phone: it makes them, then "
+            f"sends them. For a big batch, {html.escape(_audio_label())} makes them first, without the phone "
+            "(say overnight).</span></div>")
 
 
 def _voice_line() -> str:
@@ -154,7 +160,7 @@ def _working_line() -> str:
     s = _read(STATUS)
     made = s.get("made", 0)
     what = ("making audio" if s.get("state") in ("preparing audio ahead", "paused (on battery)") or made
-            else "sending your cards")
+            else "sending to your phone (keep Audio Review open on it)")
     since = _when(s.get("started") or s.get("updated", 0))
     return (f"<div class=crb-working>⏳ <b>Working now: {what}</b>"
             + (f" ({made:,} new clips so far)" if made else "") + f". <span class=crb-dim>Started {since}.</span> "
@@ -168,9 +174,9 @@ def _phone_line() -> str:
         return "Phone: not checked yet."
     if p.get("waiting"):
         mb = p.get("waiting_bytes", 0) / 1e6
-        line = f"Phone: <b>{mb:.0f} MB of audio to download</b>. Tap Sync on the phone."
+        line = f"Phone: <b>{mb:.0f} MB of audio waiting for it</b>. Open Audio Review on the phone."
     else:
-        line = "Phone: <b>has everything</b>."
+        line = "Phone: <b>nothing waiting to download</b>."
     if p.get("grades"):
         line += " <b>Answers waiting</b>: Check phone applies them."
     return line + f" <span class=crb-dim>(Checked {_when(p.get('checked', 0))}.)</span>"
@@ -179,7 +185,9 @@ def _phone_line() -> str:
 def _auto_hint() -> str:
     """Exactly what runs without a button press."""
     audio = (" and after Anki closes (while plugged in)" if _setting("auto_voice") else "")
-    return f"Sends by itself when Anki syncs, opens or closes. New audio is made when you press Make audio{audio}."
+    return ("The phone's card list updates by itself when Anki syncs, opens or closes. New audio is made when you "
+            f"press Make audio or Send to phone{audio}, and goes to the phone when you press Send to phone "
+            "with Audio Review open on it.")
 
 
 def _audio_label() -> str:
@@ -212,9 +220,12 @@ def bar_html() -> str:
         buttons = _button("pair", "Connect phone…", "Show the code to scan with your phone's camera")
     else:
         body = f"{_working_line()}{_ready_line()}<div>{_sent_line()}</div><div>{_phone_line()}</div>"
-        buttons = (_button("send", "Send to phone", "Send today's and tomorrow's cards that already have audio")
+        buttons = (_button("send", "Send to phone",
+                           "Open Audio Review on your phone first: makes any missing audio (while plugged in) "
+                           "and hands it straight to the phone")
                    + _button("prepare", _audio_label(),
-                             "Make the missing audio for these cards now (while plugged in), with a progress window, then send")
+                             "Make the missing audio now (while plugged in), without sending it: for a big batch, "
+                             "say overnight. Then press Send to phone with your phone open")
                    + _button("check", "Check phone",
                              "See what the phone has downloaded, and pick up its phone answers")
                    + _button("settings", "Settings…", "Audio Review settings"))

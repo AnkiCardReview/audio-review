@@ -60,11 +60,24 @@ def pack(col_mod, n=12):
             "cards": cards, "voice_missing": False}
 
 
-def send(who, p):
+def send(who, p, phone=None):
+    """A send; with phone (code for a pretend phone), a Send to phone that hands the audio over
+    while the pretend phone fetches it."""
     out = HOMES[who] / "outbox" / "pack.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(p))
-    helper(who, "send", "--pack", str(out), "--no-window")
+    if not phone:
+        helper(who, "send", "--pack", str(out), "--no-window")
+        return status(who)
+    p["live"] = True
+    out.write_text(json.dumps(p))
+    env = dict(os.environ, CAR_REVIEW_HOME=str(HOMES[who]), CAR_REVIEW_RELAY=RELAY)
+    proc = subprocess.Popen([PY, "-m", "car_review.helper", "send", "--pack", str(out), "--no-window"], cwd=ADDON, env=env,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    while proc.poll() is None:
+        py(who, phone)
+        time.sleep(1)
+    py(who, phone)  # the final list
     return status(who)
 
 
@@ -95,22 +108,25 @@ p1 = pack(col_mod=1000)
 for c in p1["cards"]:
     for k in ("q_audio", "a_audio"):
         (cache_a / f"{c[k]}.mp3").write_bytes(os.urandom(3000))
-s = send("A", p1)
-check(s["state"] == "done" and s["ready"] == 12, f"A sends 12 cards ({s.get('ready')})")
 
-# The phone downloads it: reports its clips in "have" and deletes the bundles.
+# The phone downloads what the list names: reports its clips in "have" and deletes the bundles.
 phone = """
 import gzip, json
 from car_review.common import load_pairing
 from car_review.helper import Relay, read_json
 p = load_pairing(create=False); r = Relay(p)
-lst = read_json(r.get("list"))
+data = r.get("list")
+if data is None:  # no list yet: the computer is still starting
+    print(json.dumps({"cards": 0, "computer": None, "col_mod": None})); raise SystemExit
+lst = read_json(data)
 names = sorted({c[k] for c in lst["cards"] for k in ("q_audio", "a_audio")})
 r.put("have", gzip.compress(json.dumps({"clips": names, "app": 25}).encode()))
 for b in lst["bundles"]:
     r.session.delete(f"{r.box}/{b}")
 print(json.dumps({"cards": len(lst["cards"]), "computer": lst.get("computer"), "col_mod": lst.get("col_mod")}))
 """
+s = send("A", p1, phone=phone)
+check(s["state"] == "done" and s["ready"] == 12, f"A sends 12 cards with Send to phone ({s.get('ready')})")
 got = json.loads(py("A", phone))
 check(got["cards"] == 12 and got["computer"], f"the phone list names the computer ({got['computer']})")
 
@@ -140,7 +156,7 @@ check(info["computer"] == me_b, "B's list is still the one in the mailbox")
 # ---- A, newest collection with a changed list: replaces B's ----
 s = send("A", pack(col_mod=1300, n=10))
 info = json.loads(py("A", "from car_review.common import load_pairing\nfrom car_review.helper import Relay\nprint(Relay(load_pairing(create=False)).get('list-info').decode())"))
-check(s["ready"] == 10 and info["col_mod"] == 1300, "A (newest) replaces it")
+check(s["ready"] == 10 and info["col_mod"] == 1300, f"A (newest) replaces it (ready {s.get('ready')})")
 
 # ---- applying answers once ----
 py("A", "from car_review.common import load_pairing\nfrom car_review.helper import Relay\nimport json\n"

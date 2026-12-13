@@ -46,7 +46,12 @@ Press ⏮ twice on a question to go back a card, three times to skip a card that
 
 ## Every day after that
 
-Nothing changes: use Anki as usual. Each time Anki syncs, opens or closes, it sends your due cards. New audio is made when you press **Make audio for today and tomorrow**, or after Anki closes if **Make audio by itself when I close Anki** is on (only while plugged in), in a window you can stop. Anki's Audio Review box says whether today's and tomorrow's cards all have audio. Your answers come back the next time Anki opens or syncs.
+Use Anki as usual. Each time Anki syncs, opens or closes, it updates the card list on your phone (with the cards whose audio the phone already has). New audio takes two steps, usually the evening before:
+
+1. **Make the audio.** Anki's Audio Review box says how many of today's and tomorrow's cards need audio. **Send to phone** makes them first (while plugged in). For a big batch, press **Make audio for today and tomorrow** and leave it running, say overnight; or turn on **Make audio by itself when I close Anki** (Settings ▸ Options).
+2. **Send it, with the phone open.** Open Audio Review on your phone and keep its screen on, then press **Send to phone** in Anki. The audio goes straight to the phone, a little at a time, and the window on your computer shows how much the phone has picked up. Only audio the phone doesn't have yet is made or sent.
+
+Why the phone has to be open: the audio passes through a small shared mailbox, and sending it only while your phone collects it means nothing big ever waits there. If the phone doesn't pick up for 10 minutes, the computer stops and keeps the rest; press **Send to phone** again later. Your answers come back the next time Anki opens or syncs.
 
 ---
 

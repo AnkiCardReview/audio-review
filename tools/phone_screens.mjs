@@ -24,6 +24,7 @@ const SCREENS = {
   intro: "the short guide shown once after pairing",
   home: "the main screen, as it first appears",
   "home-full": "the main screen scrolled through, every section opened",
+  receiving: "the main screen while Send to phone hands audio over",
   drive: "playing: a question",
   "drive-answer": "playing: its answer",
   storage: "the Storage panel, opened",
@@ -177,8 +178,8 @@ function demoList() {
     announce: { blocks: decks.map((d, i) => ({ text: `${d} done.`, audio: `demo-done${i}` })), end: { text: "All decks done.", audio: "demo-end" } },
   };
 }
-const seed = (introDone) => `(async () => {
-  const list = ${JSON.stringify(demoList())};
+const seed = (introDone, extra = {}) => `(async () => {
+  const list = ${JSON.stringify({ ...demoList(), ...extra })};
   // A short silent WAV for every clip, so cards count as ready offline.
   const rate = 8000, n = rate / 2, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
   const str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
@@ -200,12 +201,12 @@ const seed = (introDone) => `(async () => {
   return true;
 })()`;
 
-async function open(paired, introDone = true) {
+async function open(paired, introDone = true, extra = {}) {
   await cdp("Storage.clearDataForOrigin", { origin: ORIGIN, storageTypes: "all" });
   if (paired) {
     await cdp("Page.navigate", { url: `${ORIGIN}/seed` });
     await sleep(300);
-    await evaluate(seed(introDone));
+    await evaluate(seed(introDone, extra));
   }
   await cdp("Page.navigate", { url: `${ORIGIN}/index.html` });
   await until("document.readyState === 'complete'", "the page to load");
@@ -245,6 +246,10 @@ try {
           await until("!document.getElementById('start').disabled", "cards to be ready");
           if (screen === "home-full") await evaluate("document.querySelectorAll('details').forEach((d) => d.open = true); true");
           saved.push(await shot(`${screen}-${scheme}`, screen === "home-full"));
+        } else if (screen === "receiving") {
+          await open(true, true, { sending: Math.floor(Date.now() / 1000), pending: 24 });
+          await until(visible("home"), "the main screen");
+          saved.push(await shot(`${screen}-${scheme}`));
         } else if (screen === "storage") {
           await open(true); await until(visible("home"), "the main screen");
           await evaluate(`(() => { const d = document.getElementById('audio-limit').closest('details');

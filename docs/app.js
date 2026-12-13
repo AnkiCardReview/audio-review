@@ -11,9 +11,9 @@
   // A local test relay can be set on a localhost page only (tools: wrangler dev).
   const RELAY = (location.hostname === 'localhost' && localStorage.getItem('relayUrl'))
     || 'https://car-review-relay.ankicardreview.workers.dev/v1';
-  const APP_VERSION = 32; // also in index.html (app.js?v=); sent with grades so problems can be traced
+  const APP_VERSION = 33; // also in index.html (app.js?v=); sent with grades so problems can be traced
   // Audio kept on the phone (Storage ▸ Keep up to; 0 = no limit): the oldest-used clips go first.
-  const audioCap = () => { const mb = Number(localStorage.getItem('audioLimit') || 1000); return mb > 0 ? mb * 1e6 : Infinity; };
+  const audioCap = () => { const mb = Number(localStorage.getItem('audioLimit') || 2000); return mb > 0 ? mb * 1e6 : Infinity; };
   const BIG_DOWNLOAD = 50e6;   // ask first before downloading more audio than this at once
   const $ = (id) => document.getElementById(id);
   const enc = new TextEncoder();
@@ -436,6 +436,7 @@
     if (gradesWaiting()) return `${unsent() || 'Changed'} answers to send`;
     if (synced.cleared) return 'Audio cleared: download it again';
     if (synced.day !== ankiDay()) return 'New Anki day';
+    if (liveSending()) return 'Receiving audio from your computer';
     if (list.pending) return `${list.pending} more cards are being prepared`;
     if (audioWaiting) return `${Math.round(audioWaiting / 1e6)} MB of audio to download`;
     return '';
@@ -449,8 +450,8 @@
       if (!(await uploadGrades())) throw new Error('no connection');
       const got = await relayGetIfChanged('list', list ? synced.stamp : null);
       if (got.missing) {
-        message('Waiting for your first card list. On your computer, close Anki (or use Tools ▸ Audio Review ▸ Send to phone). '
-          + 'The first time, your computer also makes the audio, which can take a while; cards appear here as they are ready.');
+        message('Waiting for your first cards. Keep this screen open and press Send to phone in Anki on your computer. '
+          + 'The first time, your computer also makes the audio, which can take a while; cards appear here as they arrive.');
       } else if (got.data) {
         rawList = JSON.parse(dec.decode(await unzip(got.data)));
         list = rollList(rawList);
@@ -459,22 +460,27 @@
         await DB.set('kv', 'list', rawList);
         log(`new list: ${list.cards.length} cards${list.pending ? `, ${list.pending} more still being prepared` : ''}`);
       }
-      if (list) {
+      // While the computer is handing audio over, a check that finds the list unchanged has nothing
+      // else to do (new audio always comes with a new list).
+      if (list && !(got.unchanged && why === 'receiving')) {
         await loadState();
         if (Array.isArray(list.bundles)) await fetchBundles(); else await downloadClips();
         await measureListClips();
         await tidyAudio(); // also saves clipMeta, with the measurements
-        await sendHave();
+        if (!liveSending()) await sendHave(); // once, at the end: the computer follows the mailbox meanwhile
         noteClipCount();
-        await clearFetched();
+        await clearFetched(); // the computer sees these go and sends the next part
       }
       offline = false;
       synced = { ...synced, at: now(), day: list ? ankiDay() : -1, cleared: false };
       await saveSync();
       log(`synced (${why})${got.unchanged ? ': list unchanged' : ''}`);
       if (list) {
-        message(list.pending ? `Your computer is still preparing ${list.pending} more cards. Sync again later.`
-          : list.unvoiced ? `${list.unvoiced} more cards are waiting for audio on your computer. Plug it in and close Anki, or use Anki ▸ Tools ▸ Audio Review ▸ Make audio for today and tomorrow.`
+        message(liveSending() ? `Receiving audio from your computer: ${list.cards.length} cards on this phone`
+            + `${list.pending ? `, ${list.pending} to come` : ''}. Keep this screen open.`
+          : list.pending ? `Your computer is still preparing ${list.pending} more cards. Sync again later.`
+          : list.unsent ? `Audio for ${list.unsent} more cards is ready on your computer. With this screen open, press Send to phone in Anki.`
+          : list.unvoiced ? `${list.unvoiced} more cards need audio on your computer. With this screen open, press Send to phone in Anki (while it's plugged in).`
           : !todaysCards().length ? 'Nothing left to review today in your audio decks. 🎉'
           : '');
       }
@@ -489,8 +495,53 @@
       $('h-progress').classList.add('hidden');
       renderSync();
       showHome();
+      scheduleWatch();
     }
   }
+
+  // ---------- Receiving from Send to phone ----------
+  // Audio comes to the phone only while it's open: Send to phone in Anki hands it over a little at
+  // a time and waits for the phone to fetch each part (helper.py, LIVE_WINDOW), so nothing big
+  // waits on the shared relay. So for a few minutes after the app opens (or Sync is tapped) it
+  // watches for a Send to phone, and while one runs it fetches every few seconds with the screen
+  // kept on. Then it stops: nothing runs in the background.
+  const WATCH_MS = 3 * 60 * 1000;
+  let watchUntil = 0;
+  let watchTimer = null;
+  const liveSending = () => !!list && !!list.sending && now() / 1000 - list.sending < 180;
+  function watchForComputer() { watchUntil = now() + WATCH_MS; scheduleWatch(); }
+  function scheduleWatch() {
+    clearTimeout(watchTimer);
+    const live = liveSending();
+    if (document.visibilityState !== 'visible' || driving || !keys || (!live && now() > watchUntil)) {
+      holdScreen(false);
+      return;
+    }
+    holdScreen(live);
+    watchTimer = setTimeout(watchTick, live ? 2500 : 5000);
+  }
+  async function watchTick() {
+    if (!syncing) {
+      try {
+        if (liveSending()) await runSync('receiving');
+        else if ((await relayGetIfChanged('list', list ? synced.stamp : null)).data) await runSync('computer sent a list');
+      } catch { /* no connection for a moment: try again */ }
+    }
+    scheduleWatch();
+  }
+  let receiveLock = null;
+  async function holdScreen(on) {
+    try {
+      if (on && !receiveLock && navigator.wakeLock) {
+        receiveLock = await navigator.wakeLock.request('screen');
+        receiveLock.addEventListener('release', () => { receiveLock = null; });
+      } else if (!on && receiveLock) {
+        await receiveLock.release();
+        receiveLock = null;
+      }
+    } catch { /* this browser can't keep the screen on */ }
+  }
+
   // Only when it's needed: a new Anki day, answers to send, no list yet, or audio cleared.
   function syncIfNeeded(why) { if (syncReason()) runSync(why); }
 
@@ -499,7 +550,9 @@
     if (!b) return;
     let cls, label, sub;
     const reason = syncReason();
-    if (syncing) {
+    if (liveSending() && !offline) {
+      cls = 'busy'; label = 'Receiving from your computer…'; sub = syncNote || 'Keep this screen open';
+    } else if (syncing) {
       cls = 'busy'; label = 'Syncing…'; sub = syncNote;
     } else if (offline && gradesWaiting()) {
       cls = 'off'; label = 'Answers saved on this phone'; sub = "They send by themselves when you're online";
@@ -517,6 +570,7 @@
     $('sync-sub').textContent = sub;
   }
   function tapSync() {
+    watchForComputer();
     // Just synced and nothing has changed: say so instead of asking the relay again.
     if (!syncReason() && !offline && now() - synced.at < 60000) {
       $('sync-sub').textContent = 'Already up to date';
@@ -1280,6 +1334,8 @@
   async function startDrive() {
     refreshList(); // the app may have stayed open past Anki's rollover
     driving = true;
+    clearTimeout(watchTimer); // no watching for Send to phone while studying
+    holdScreen(false);
     driveStartedAt = now();
     carryFrom = null;
     session = { start: driveStartedAt, end: driveStartedAt, buttons: 0, screen: 0, keys: 0 };
@@ -1327,6 +1383,7 @@
     show('home');
     showHome();
     runSync('after Stop'); // sends the answers; the list check is a tiny "unchanged" reply
+    watchForComputer();
   }
 
   // ---------- On the screen: walking mode, remotes and keyboards ----------
@@ -1605,7 +1662,7 @@
       ? '<span class="ok">✓</span> it keeps this audio.'
       : (kept === false ? 'it may delete this audio, as phones can with web apps.'
         : "this phone doesn't say whether it keeps this audio.")
-        + `${lostNote} Your computer sends any missing audio again at its next sync.`);
+        + `${lostNote} To get it back, press Send to phone in Anki with this screen open.`);
   }
   $('audio-limit').addEventListener('change', async () => {
     localStorage.setItem('audioLimit', $('audio-limit').value);
@@ -1638,7 +1695,7 @@
     if (speedSaved) $('speed').value = speedSaved;
     $('speed-val').textContent = Number($('speed').value).toFixed(1);
     $('d-speed').textContent = `${Number($('speed').value).toFixed(1)}×`;
-    $('audio-limit').value = localStorage.getItem('audioLimit') || '1000';
+    $('audio-limit').value = localStorage.getItem('audioLimit') || '2000';
     $('show-text').checked = localStorage.getItem('showText') === '1';
     $('auto-answer').checked = localStorage.getItem('autoAnswer') === '1';
     $('answer-secs').value = localStorage.getItem('answerSecs') || '8';
@@ -1678,13 +1735,14 @@
     log(`app version ${APP_VERSION} started`);
     await checkAudioKept();
     syncIfNeeded('opened');
+    watchForComputer();
   }
 
   $('start').addEventListener('click', startDrive);
   $('sync').addEventListener('click', tapSync);
   $('clear-audio').addEventListener('click', async () => {
     if (!confirm(`Delete the audio stored on this phone (${Math.round(audioBytes() / 1e6)} MB)? `
-      + 'Your cards and answers stay. The audio for your cards downloads again at your next sync, ideally on Wi-Fi.')) return;
+      + 'Your cards and answers stay. To get the audio back, press Send to phone in Anki with this screen open, ideally on Wi-Fi.')) return;
     await DB.clear('audio');
     for (const key of ['clipMeta', 'haveSent']) await DB.del('kv', key);
     audioReady = new Set();
@@ -1836,7 +1894,7 @@
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
-    if (!driving) { checkForUpdate(); refreshList(); showHome(); syncIfNeeded('opened'); return; }
+    if (!driving) { checkForUpdate(); refreshList(); showHome(); syncIfNeeded('opened'); watchForComputer(); return; }
     if (player.paused) player.play().catch(playFailed);
     keepScreenOn(true);
   });

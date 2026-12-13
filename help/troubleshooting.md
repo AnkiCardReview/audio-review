@@ -49,15 +49,21 @@ Press ⏮ three times quickly while the question is playing (twice goes back to 
 ### The phone says "Waiting for your first audio list"
 Your computer hasn't sent anything yet. On the computer:
 1. Check the Audio Review box under your decks: it says what's missing (decks, the voice or the phone).
-2. Close Anki, or use **Tools ▸ Audio Review ▸ Send to phone**.
-3. On the phone, tap **Sync**.
+2. Open Audio Review on the phone and keep its screen on.
+3. In Anki, press **Send to phone** (in the box, or **Tools ▸ Audio Review ▸ Send to phone**).
 
 ### "N more cards are waiting for audio on your computer" / no audio yet
 Audio is made on your computer, and only while it's plugged in. The first time, it takes about 4 seconds a card on a slow laptop, well under a second with an NVIDIA graphics card; after that only new cards need audio.
-- Plug the computer in and close Anki (with **Make audio by itself when I close Anki** on, the default), or use **Tools ▸ Audio Review ▸ Make audio for today and tomorrow**.
+- Plug the computer in, open Audio Review on the phone, then press **Send to phone** in Anki: it makes the audio, then sends it. For many cards, press **Make audio for today and tomorrow** first and let it run (say overnight), then **Send to phone** with the phone open.
 - A small window shows progress. You can keep using the computer. If the window says *Paused: on battery*, plug in.
 - Leave the lid open while it works: closing the lid usually puts the computer to sleep.
-- Cards reach the phone in batches of 25 as they're ready, so you don't need to wait for the end.
+- While **Send to phone** runs, cards reach the phone every minute or so as their audio is made, so you don't need to wait for the end.
+
+### "Audio for N more cards is ready on your computer"
+The audio is made but isn't on the phone yet: it only goes while the phone is open. Open Audio Review on the phone, keep its screen on, and press **Send to phone** in Anki.
+
+### The computer says "Waiting for your phone"
+**Send to phone** hands the audio over only while Audio Review is open on the phone. Open it and keep the screen on (the phone says *Receiving from your computer…*). If nothing picks it up for 10 minutes, the computer stops and keeps the rest for next time.
 
 ### "No cards to send" / fewer cards than I expected
 - Audio Review only plays **cloze** cards. Basic cards stay in Anki.

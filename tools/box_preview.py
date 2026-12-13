@@ -33,6 +33,12 @@ STATES = {
                 {"waiting": False, "grades": 12, "checked": NOW - 300}),
     "old-send": ({"state": "done", "ready": 415, "total": 415, "unvoiced": 0, "updated": NOW - 2 * 86400},
                  {"waiting": True, "waiting_bytes": 14_000_000, "checked": NOW - 2 * 86400}),
+    "unsent": ({"state": "done", "ready": 120, "total": 415, "unvoiced": 0, "unsent": 295, "updated": NOW - 300},
+               {"waiting": False, "checked": NOW - 300}),
+    "phone-away": ({"state": "done", "ready": 120, "total": 415, "unvoiced": 30, "unsent": 265, "phone_away": True,
+                    "updated": NOW - 60}, {"waiting": False, "checked": NOW - 60}),
+    "sending": ({"state": "sending", "ready": 200, "total": 415, "made": 0, "updated": NOW - 5, "started": NOW - 40},
+                {"waiting": False, "checked": NOW - 300}),
     "making": ({"state": "preparing audio ahead", "made": 40, "total": 90, "updated": NOW - 20, "started": NOW - 60},
                {"waiting": False, "checked": NOW - 300}),
 }
@@ -70,7 +76,7 @@ def main() -> None:
     for name, (status, phone) in STATES.items():
         (HOME / "status.json").write_text(json.dumps(status))
         (HOME / "phone.json").write_text(json.dumps(phone))
-        if name == "making":
+        if name in ("making", "sending"):
             lock.write_text(str(os.getpid()))  # a live process: "working now"
         elif lock.exists():
             lock.unlink()
