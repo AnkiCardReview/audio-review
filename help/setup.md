@@ -10,7 +10,7 @@ Download [audio_review.ankiaddon](https://ankicardreview.github.io/audio-review/
 
 1. **Choose decks** to hear. Only cards you've already seen are played.
 2. **Connect your phone:** point its Camera at the QR code and tap the link. Add it to your Home Screen (iPhone: Share **□↑** ▸ *Add to Home Screen*; Android: **⋮** ▸ *Add to Home screen*) and open it from there.
-3. **Send to phone now:** keep Audio Review open on your phone, plug in the computer, and press the button. The first time takes a while (about 6 minutes per 100 cards); cards appear on the phone as they're ready.
+3. **Send to phone now:** keep Audio Review open on your phone and press the button. The first time takes a while (about 6 minutes per 100 cards); cards appear on the phone as they're ready.
 
 | | |
 |---|---|

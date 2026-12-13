@@ -36,7 +36,6 @@ import requests
 from .common import (CACHE, HAVE_CACHE, HOME, INBOX, LIST_SENT, PACK, PAIRING, PHONE, RELAY, STATUS, VOICE_SPEED, note_phone, pid_alive,
                      forget_what_phone_has, load_pairing, pairing_link, this_computer, voice_options)
 from .pairing import Pairing, join_pairing, new_join_code
-from .power import on_charger
 from .ui import Progress, Stopped, run_with_window
 from .voice import Voice, available_engine
 
@@ -103,24 +102,6 @@ def be_gentle() -> None:
         os.nice(10)
 
 
-def wait_for_charger(progress: Progress | None = None, **status) -> None:
-    """Pause while on battery; carry on when plugged back in."""
-    if on_charger():
-        return
-    keep_awake(False)  # let the laptop sleep normally while unplugged
-    write_status(state="paused (on battery)", **status)
-    if progress:
-        progress.note = "Paused: the laptop is on battery. Plug it in to continue."
-        progress.event("On battery: paused until you plug in.", "warn")
-    while not on_charger() and not (progress and progress.stopped):
-        time.sleep(1)
-    if progress:
-        progress.note = ""
-        if not progress.stopped:
-            progress.event("Plugged in: carrying on.")
-    keep_awake(True)
-
-
 def load_voice(voice: Voice, progress: Progress) -> None:
     if voice.loaded:
         return
@@ -181,7 +162,7 @@ class Ahead:
             threading.Thread(target=self._work, args=(n,), daemon=True).start()
 
     def _paused(self) -> bool:
-        return self.progress.paused or not on_charger()
+        return self.progress.paused
 
     def _work(self, n: int) -> None:
         try:
@@ -633,8 +614,7 @@ def next_day(pack: dict, progress: Progress | None = None) -> dict | None:
 
 
 def send(pack_path: Path, progress: Progress) -> None:
-    """Upload the audio list. Voices missing cards first if the pack asks for it (and only while
-    plugged in); otherwise sends just the cards that already have audio. If a newer pack is
+    """Upload the audio list. Voices missing cards first if the pack asks for it; otherwise sends just the cards that already have audio. If a newer pack is
     saved while this runs, it switches to the newer one."""
     if not PAIRING.exists():
         # No phone paired with this computer (yet): there's nobody to send to, so only make the
@@ -762,7 +742,7 @@ def send(pack_path: Path, progress: Progress) -> None:
                 path = CACHE / f"{cue['audio']}.mp3"
                 if outbox.reachable(relay_name(cue["audio"])):
                     continue  # already on the phone
-                if not path.exists() and voicing and on_charger() and not progress.stopped:
+                if not path.exists() and voicing and not progress.stopped:
                     try:
                         path.write_bytes(make_clip(voice, cue["text"], progress))
                     except Stopped:
@@ -883,7 +863,6 @@ def send(pack_path: Path, progress: Progress) -> None:
                         if outbox.reachable(relay_name(fp)):
                             continue  # the phone has it already (made here or on another computer)
                         if not path.exists():
-                            wait_for_charger(progress, ready=len(ready_idx), total=len(cards), made=made)
                             if progress.stopped:
                                 raise Stopped
                             if not (ahead and ahead.wait(fp) and path.exists()):
@@ -959,7 +938,7 @@ def send(pack_path: Path, progress: Progress) -> None:
         if outbox.full:
             message += " (The mailbox is full: your phone needs to download what's waiting first.)"
         if unvoiced:
-            message += f" {unvoiced:,} cards have no audio yet: plug in and press Send to phone."
+            message += f" {unvoiced:,} cards have no audio yet: press Send to phone."
         progress.auto_close = not live or (not unsent and not unvoiced and not phone_away)
         progress.finish(message + (" Stopped early." if progress.stopped else " Done ✓"))
     except Exception as err:
@@ -1039,7 +1018,6 @@ def _prepare(pack_path: Path, progress: Progress) -> None:
         for fp, text in todo.items():
             if not progress.checkpoint():
                 break
-            wait_for_charger(progress, made=made, total=total)
             clip_started = time.time()
             try:
                 if not (ahead and ahead.wait(fp) and (CACHE / f"{fp}.mp3").exists()):

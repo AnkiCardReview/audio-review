@@ -30,7 +30,7 @@ class Progress:
         self.done = 0
         self.total = 0
         self.phase = ""                # what's happening right now, e.g. "Loading the voice"
-        self.note = ""                 # a warning line, e.g. "Paused: plug in to continue"
+        self.note = ""                 # a warning line, e.g. a warning to show
         self.stats = {"made": 0, "ready": None, "uploads": 0}
         self.events: list[tuple[float, str, str]] = []  # (time, text, kind) for the activity log
         self.finished = False

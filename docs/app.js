@@ -480,7 +480,7 @@
             + `${list.pending ? `, ${list.pending} to come` : ''}. Keep this screen open.`
           : list.pending ? `Your computer is still preparing ${list.pending} more cards. Sync again later.`
           : list.unsent ? `Audio for ${list.unsent} more cards is ready on your computer. With this screen open, press Send to phone in Anki.`
-          : list.unvoiced ? `${list.unvoiced} more cards need audio on your computer. With this screen open, press Send to phone in Anki (while it's plugged in).`
+          : list.unvoiced ? `${list.unvoiced} more cards need audio on your computer. With this screen open, press Send to phone in Anki.`
           : !todaysCards().length ? 'Nothing left to review today in your audio decks. 🎉'
           : '');
       }

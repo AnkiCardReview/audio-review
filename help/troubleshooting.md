@@ -53,9 +53,9 @@ Your computer hasn't sent anything yet. On the computer:
 3. In Anki, press **Send to phone** (in the box, or **Tools ▸ Audio Review ▸ Send to phone**).
 
 ### "N more cards need audio on your computer" / no audio yet
-Audio is made on your computer, and only while it's plugged in. The first time, it takes about 4 seconds a card on a slow laptop, well under a second with an NVIDIA graphics card; after that only new cards need audio.
-- Plug the computer in, open Audio Review on the phone, then press **Send to phone** in Anki: it makes the audio, then sends it. For many cards, press **Make audio for today and tomorrow** first and let it run (say overnight), then **Send to phone** with the phone open.
-- A small window shows progress. You can keep using the computer. If the window says *Paused: on battery*, plug in.
+Audio is made on your computer. The first time, it takes about 4 seconds a card on a slow laptop, well under a second with an NVIDIA graphics card; after that only new cards need audio.
+- Open Audio Review on the phone, then press **Send to phone** in Anki: it makes the audio, then sends it. For many cards, press **Make audio for today and tomorrow** first and let it run (say overnight), then **Send to phone** with the phone open.
+- A small window shows progress. You can keep using the computer. On battery it drains faster, so plug in for big batches.
 - Leave the lid open while it works: closing the lid usually puts the computer to sleep.
 - While **Send to phone** runs, cards reach the phone every minute or so as their audio is made, so you don't need to wait for the end.
 

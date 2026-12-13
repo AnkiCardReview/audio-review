@@ -33,8 +33,8 @@
 
 **What runs by itself.** Audio Review never runs in secret:
 - **While Anki is open:** after a sync, a review session or opening Anki, it sends your card list if your cards changed. That takes a few seconds, never makes audio, and shows in the Audio Review box on Anki's main screen, with a **Stop** button while it runs.
-- **When Anki closes:** the same list update, in a small window. If **Make audio by itself when I close Anki** is on (Settings ▸ Options), it also makes missing audio while plugged in, in that window, which you can pause or stop; that audio goes to the phone at your next **Send to phone**.
-- **Send to phone:** makes any missing audio (while plugged in) and hands it to the phone while Audio Review is open on it, in a window that shows how much the phone has picked up.
+- **When Anki closes:** the same list update, in a small window. If **Make audio by itself when I close Anki** is on (Settings ▸ Options), it also makes missing audio, in that window, which you can pause or stop; that audio goes to the phone at your next **Send to phone**.
+- **Send to phone:** makes any missing audio and hands it to the phone while Audio Review is open on it, in a window that shows how much the phone has picked up.
 - **Only one job at a time.** If you press a button while something is running, its window says it's waiting, then carries on.
 - **Nothing else.** Earlier versions added a 4:30 am task ("Car Review morning list") and kept a plugged-in laptop awake for it; this version removes that task the first time it sends.
 
@@ -76,4 +76,4 @@ The phone works like Anki too: a card you miss comes back after your learning st
 - **Read naturally:** formatting is removed, symbols become words (↑ "increased", → "leads to"), ranges and units are spoken ("24–28 mg/dL" → "24 to 28 milligrams per deciliter"), and common shorthand is expanded. A blank is said as "blank", or as its hint ("…is *which drug?*").
 
 ## The audio
-The add-on makes each card's audio with **Kokoro "Heart"**, an open-source voice that runs on your computer. It runs only while the computer is plugged in, at low priority, with a small progress window you can pause or stop. Each clip is saved, so a card is only ever voiced once (unless you edit it). The first batch takes about 4 seconds a card on a slow laptop (well under a second with an NVIDIA graphics card, which runs several copies of the voice at once); after that it's only new cards, usually a few minutes a day. Voice speed is set on the phone.
+The add-on makes each card's audio with **Kokoro "Heart"**, an open-source voice that runs on your computer. It runs at low priority, with a small progress window you can pause or stop. Each clip is saved, so a card is only ever voiced once (unless you edit it). The first batch takes about 4 seconds a card on a slow laptop (well under a second with an NVIDIA graphics card, which runs several copies of the voice at once); after that it's only new cards, usually a few minutes a day. Voice speed is set on the phone.

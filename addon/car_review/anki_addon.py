@@ -13,8 +13,7 @@ Automatic:
   LIVE_WINDOW), so nothing big ever waits on the shared relay. The Audio Review box says whether
   the coming days' cards all have audio, and how many are on the phone.
 - When Anki closes: send the list (today plus the next few days, and the next day's exact cards).
-  If "auto_voice" is on and the laptop is plugged in, missing audio is made too, after Anki has
-  closed; it goes to the phone at the next Send to phone.
+  If "auto_voice" is on, missing audio is made too, after Anki has closed; it goes to the phone at the next Send to phone.
 
 Anki's main screen has an Audio Review bar (main_bar.py): what was last sent and what the phone has
 picked up, what's running now (with Stop), and Send to phone, Make audio for today and tomorrow, Check phone and Settings buttons.
@@ -40,7 +39,6 @@ from . import main_bar, updates, voice_setup
 from .apply import Plan, apply_plan, from_another_collection, plan_grades
 from .builder import build_pack
 from .common import CACHE, HOME, INBOX, PACK, STATUS, clean_env, voice_speed
-from .power import on_charger
 from .settings import DEFAULTS, HELP_URL, open_settings
 
 ADDON_DIR = Path(__file__).resolve().parent
@@ -258,7 +256,7 @@ def no_cards_message(pack: dict) -> str:
 
 
 def send_to_car() -> None:
-    """Send to phone: make any missing audio (while plugged in), then hand it to the phone while
+    """Send to phone: make any missing audio, then hand it to the phone while
     Audio Review is open on it. Only what the phone doesn't have goes, a little at a time."""
     if need_setup():
         return
@@ -267,16 +265,7 @@ def send_to_car() -> None:
         if not pack["cards"]:
             showInfo(no_cards_message(pack))
             return
-        missing = missing_audio(pack)
-        voice = True
-        if missing and not on_charger():
-            # Audio is only made while plugged in (it takes a while and uses a lot of power). Ask
-            # rather than quietly sending only what's ready.
-            voice = askUser(
-                f"{missing:,} cards need audio first, and your computer is on battery. Audio is only made "
-                "while it's plugged in.\n\nYes: plug in now, and it starts as soon as you do (the window "
-                "says it's waiting meanwhile).\nNo: send just the cards that already have audio.")
-        start_send(pack, voice=voice, window=True, live=True)
+        start_send(pack, voice=True, window=True, live=True)
         tooltip("Open Audio Review on your phone and keep its screen on: the audio goes straight to it.",
                 period=10000)
 
@@ -287,11 +276,6 @@ def prepare_audio() -> None:
     """Make missing audio for the coming days, then send everything."""
     if need_setup():
         return
-    if not on_charger() and not askUser(
-            "Your computer is on battery. Audio is only made while it's plugged in, so it will wait "
-            "until you plug in. Start anyway?"):
-        return
-
     def done(pack: dict) -> None:
         if not pack["cards"]:
             showInfo(no_cards_message(pack))
@@ -340,8 +324,7 @@ def prepare_whole_decks() -> None:
             f"Your audio decks have {len(active):,} cards that work as audio. "
             + (f"<b>{todo:,} clips</b> still need audio: {how_long(todo)}." if todo else "All of them already have audio.")
             + "<br><br>Cards are done in the order you'll need them: the next reviews first, then later ones, "
-            "then cards you haven't started yet. It runs in the background at low priority and only while "
-            "plugged in. You can pause or stop it, and it carries on where it stopped next time.")
+            "then cards you haven't started yet. It runs in the background at low priority. You can pause or stop it, and it carries on where it stopped next time.")
         include = None
         if extra:
             include = QCheckBox(f"Also suspended cards: {len(suspended):,} cards, {extra:,} clips ({how_long(extra)})")
@@ -354,9 +337,6 @@ def prepare_whole_decks() -> None:
         chosen = active + (suspended if include and include.isChecked() else [])
         if not missing_clips(chosen):
             tooltip("Audio Review: all those cards already have audio.")
-            return
-        if not on_charger() and not askUser("Your computer is on battery. Audio is only made while it's "
-                                            "plugged in, so it will wait until you plug in. Start anyway?"):
             return
         remember_settings()  # so the helper uses the current voice settings
         path = HOME / "outbox" / "whole-decks.json"
@@ -377,7 +357,7 @@ def on_close() -> None:
                 or updates.installed_now()):
             return  # after an update, nothing runs until Anki has restarted with it
         pack = build(mw.col)
-        start_send(pack, voice=bool(setting("auto_voice")) and on_charger(), window=True)
+        start_send(pack, voice=bool(setting("auto_voice")), window=True)
     except Exception as err:  # closing Anki must never fail because of Audio Review
         print(f"Audio Review: couldn't send on close: {err}")
 
@@ -489,13 +469,13 @@ def startup_check() -> None:
 
 def remind_about_audio() -> None:
     if setting("auto_voice"):
-        return  # made automatically when Anki closes while plugged in
+        return  # made automatically when Anki closes
 
     def done(pack: dict) -> None:
         missing = missing_audio(pack)
         if missing:
             tooltip(f"Audio Review: {missing} cards in the next {int(setting('days_ahead')) + 1} days have no audio yet. "
-                    "When plugged in, open Audio Review on your phone and press Send to phone.", period=12000)
+                    "Open Audio Review on your phone and press Send to phone.", period=12000)
 
     QueryOp(parent=mw, op=build, success=done).run_in_background()
 
@@ -795,7 +775,7 @@ def show_status() -> None:
     if "ready" in s:
         lines.append(f"Cards on the phone: {s.get('ready', 0)} of {s.get('total', 0)}")
     if s.get("unvoiced"):
-        lines.append(f"Cards still without audio: {s['unvoiced']} (plugged in, Send to phone makes them)")
+        lines.append(f"Cards still without audio: {s['unvoiced']} (Send to phone makes them)")
     if s.get("unsent"):
         lines.append(f"Cards with audio here, not on the phone yet: {s['unsent']} (open Audio Review on the phone, "
                      "then press Send to phone)")

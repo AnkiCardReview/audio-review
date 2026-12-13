@@ -105,8 +105,6 @@ def _sent_line() -> str:
     if state == "preparing audio ahead":
         return (f"<b>Making audio</b>: {made:,} of {total:,} clips"
                 + (" (running now)" if _helper_running() else f" ({_when(s.get('updated', 0))})"))
-    if state.startswith("paused"):
-        return f"<b>Paused: plug in</b> to make audio ({ready:,} of {total:,} cards on the phone so far)."
     if state == "sending" and _helper_running():
         return (f"<b>Sending now…</b> {ready:,} of {total:,} cards on the phone"
                 + (f", {made:,} new clips made" if made else ""))
@@ -159,7 +157,7 @@ def _working_line() -> str:
         return ""
     s = _read(STATUS)
     made = s.get("made", 0)
-    what = ("making audio" if s.get("state") in ("preparing audio ahead", "paused (on battery)") or made
+    what = ("making audio" if s.get("state") == "preparing audio ahead" or made
             else "sending to your phone (keep Audio Review open on it)")
     since = _when(s.get("started") or s.get("updated", 0))
     return (f"<div class=crb-working>⏳ <b>Working now: {what}</b>"
@@ -184,7 +182,7 @@ def _phone_line() -> str:
 
 def _auto_hint() -> str:
     """Exactly what runs without a button press."""
-    audio = (" and after Anki closes (while plugged in)" if _setting("auto_voice") else "")
+    audio = (" and after Anki closes" if _setting("auto_voice") else "")
     return ("The phone's card list updates by itself when Anki syncs, opens or closes. New audio is made when you "
             f"press Make audio or Send to phone{audio}, and goes to the phone when you press Send to phone "
             "with Audio Review open on it.")
@@ -221,10 +219,10 @@ def bar_html() -> str:
     else:
         body = f"{_working_line()}{_ready_line()}<div>{_sent_line()}</div><div>{_phone_line()}</div>"
         buttons = (_button("send", "Send to phone",
-                           "Open Audio Review on your phone first: makes any missing audio (while plugged in) "
+                           "Open Audio Review on your phone first: makes any missing audio "
                            "and hands it straight to the phone")
                    + _button("prepare", _audio_label(),
-                             "Make the missing audio now (while plugged in), without sending it: for a big batch, "
+                             "Make the missing audio now, without sending it: for a big batch, "
                              "say overnight. Then press Send to phone with your phone open")
                    + _button("check", "Check phone",
                              "See what the phone has downloaded, and pick up its phone answers")

@@ -24,7 +24,7 @@ Full walk-through: **[Getting started](help/setup.md)** (about 5 minutes).
 - **Cloze cards only** for now; other cards stay due in Anki as normal.
 - **Reviews, not new cards.** Learn new cards in Anki, where you can read them; after that they join your audio reviews. The voice sometimes says a word wrong, which is easy to spot once you know the card.
 - **Again, Good, and Hard and Easy** if you set up buttons for them.
-- **English voice** (Kokoro "Heart"), made on your own computer while it's plugged in. Each card's audio is made once and kept.
+- **English voice** (Kokoro "Heart"), made on your own computer. Each card's audio is made once and kept.
 - **More than one computer** can send to the same phone.
 - **Needs Anki desktop** (tested with 26.09; 24.11 and newer should work). AnkiMobile and AnkiDroid keep working alongside it.
 

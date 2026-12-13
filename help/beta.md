@@ -3,7 +3,7 @@
 Thanks for trying Audio Review! Set it up with [Getting started](setup.md). A few things to know:
 
 - **Once a day: phone open, then Send to phone** in Anki. That's the only way new audio reaches the phone.
-- **The first audio takes a while:** about 6 minutes per 100 cards on a laptop (much faster with an NVIDIA graphics card). Keep the computer plugged in with the lid open. After that, only new cards need audio.
+- **The first audio takes a while:** about 6 minutes per 100 cards on a laptop (much faster with an NVIDIA graphics card). Keep the lid open while it works. After that, only new cards need audio.
 - **500+ cards a day?** The first night, run **Tools ▸ Audio Review ▸ Make audio for whole decks…** while you sleep.
 - **Your answers change your Anki schedule,** like pressing the buttons in Anki. Anki shows what they'll do first, makes a backup, and **Edit ▸ Undo** reverts them.
 - **One person per computer, one phone per person.** Two computers can share a phone.

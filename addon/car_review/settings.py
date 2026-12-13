@@ -40,7 +40,7 @@ DEFAULTS = {
     "voice_threads": 3,   # processor threads for making audio (Settings ▸ Voice)
     "voice_gpu": False,   # make audio on the graphics card (needs the NVIDIA engine, Settings ▸ Voice)
     "auto_apply": False,  # apply phone answers on opening without asking (summary shown afterwards)
-    "auto_voice": True,   # make missing audio automatically when Anki closes while plugged in
+    "auto_voice": True,   # make missing audio automatically when Anki closes
     "main_bar": True,     # the Audio Review bar under the deck list on Anki's main screen
     "python": "",         # Audio Review's Python, if not in the default place
     "setup_done": False,  # the setup wizard has been shown once
@@ -412,7 +412,7 @@ class SettingsDialog(QDialog):
         layout.addLayout(days_row)
         layout.addWidget(small("1 is enough if you open Anki most days. Cards only play on the day they're due."))
 
-        self.auto_voice = QCheckBox("Make audio by itself when I close Anki (only while plugged in)")
+        self.auto_voice = QCheckBox("Make audio by itself when I close Anki")
         self.auto_voice.setChecked(bool(self.config.get("auto_voice")))
         layout.addWidget(self.auto_voice)
         layout.addWidget(small("It runs in a window you can stop, and the audio goes to your phone at your next "
