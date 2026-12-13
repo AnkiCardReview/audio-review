@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
-  "build": 1796968406,
+  "build": 1797125068,
   "file": "audio_review.ankiaddon",
-  "size": 217571,
-  "sha256": "b2b222ac6bcae876b6bf7ddb5383415ea3093953ecede7a4695f23dcb3e0a056",
+  "size": 218588,
+  "sha256": "8e43db68f2c82d5ada1491c57d5675453c0c2941e9d6bf07520c64d59e61a136",
   "min_point_version": 241100,
-  "source": "92e515f44a82b8df99542b718686f1f85d447f32d754377311ffd4f44ab6f955",
-  "notes": "Audio stats no longer count a stop mid-session as study: at most 40 seconds count between two answers."
+  "source": "87acca43240400d30fd3ae3452dff752f428adfca8af7ca014836c64da092e12",
+  "notes": "Mnemonics written in capitals are said as words: they were spelled out letter by letter."
 }

@@ -76,6 +76,21 @@ def main() -> int:
     ok = got == "Smoking causes [blank]"
     print("PASS" if ok else "FAIL", f"empty hint -> {got!r}")
 
+    # A mnemonic's capital words are said as words ("C A S T S" was heard); letters that can't be
+    # said, three-letter acronyms and acronym plurals stay spelled out.
+    for card, cloze, want in [
+        ('Signs may be remembered with the mnemonic "<b><u>PLANTS</u></b> <u><b>G</b></u>row <b>FaST</b>": x {{c1::y}}',
+         1, "Signs may be remembered with the mnemonic \"plants Grow fast\": x [blank]"),
+        ("Signs may be remembered with the mnemonic {{c1::<b>PLANTS</b> <b>CAN</b> Grow}}", 1, "plants can Grow."),
+        ('The mnemonic "LMNOP HIV NSAIDs DREAMS" {{c1::x}}', 1, 'The mnemonic "LMNOP HIV NSAIDs dreams" [blank]'),
+        ("PLANTS and DREAMS {{c1::x}}", 1, "PLANTS and DREAMS [blank]"),  # no mnemonic: unchanged
+    ]:
+        sp = to_speech(card, cloze)
+        got = sp.answer_text() if want.endswith(".") and "[blank]" not in want else sp.question_text()
+        ok = got == want
+        failed += not ok
+        print("PASS" if ok else "FAIL", f"mnemonic -> {got!r}" + ("" if ok else f" (want {want!r})"))
+
     try:
         from misaki import en, espeak
     except ImportError:
@@ -85,7 +100,8 @@ def main() -> int:
         expected = {"C.O.P.D": "sˌiˌOpˌidˈi", "IGA": "ˌIʤˌiˈA", "H 2 O 2": "ˈAʧ tˈu ˈO tˈu", "an M.I, then": "ɐn ˌɛmˈI, ðˈɛn",
                     "T 2 DM": "tˈi tˈu dˌiˈɛm", "Vipoma": "vɪpˈOmə", "SAO2": "ˌɛsˌAˈO tˈu", "PAO2": "pˌiˌAˈO tˈu",
                     "hemoglobin A1C": "hˈiməɡlˌObən ˈA wˈʌn sˈi",
-                    "vitamin A. deficiency": "vˈITəmən ˈA dəfˈɪʃənsi"}
+                    "vitamin A. deficiency": "vˈITəmən ˈA dəfˈɪʃənsi",
+                    "plants Grow fast": "plˈænts ɡɹˈO fˈæst"}
         for text, phonemes in expected.items():
             got = g2p(text)[0].strip()
             ok = got == phonemes

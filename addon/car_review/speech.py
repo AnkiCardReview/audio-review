@@ -141,7 +141,8 @@ def to_speech(front_html: str, cloze_number: int, fields: dict[str, str] | None 
         return spoken
     spoken.skip = skip_reason(front_html, answers_html, fields)
 
-    text = speakable(with_marks, spoken.changes)
+    as_words = mnemonic_words(front_html)
+    text = speakable(with_marks, spoken.changes, as_words)
     for i, piece in enumerate(BLANK_SPLIT.split(text)):
         if i % 2 == 0:
             piece = piece.lstrip(" ,.;").rstrip(" ,;")
@@ -150,9 +151,9 @@ def to_speech(front_html: str, cloze_number: int, fields: dict[str, str] | None 
         else:
             hint = hints[int(piece)]
             spoken.question.append(
-                Segment(blank=True, hint=speakable(hint, spoken.changes) if hint else None)
+                Segment(blank=True, hint=speakable(hint, spoken.changes, as_words) if hint else None)
             )
-    spoken.answers = [speakable(a, spoken.changes) for a in answers_html]
+    spoken.answers = [speakable(a, spoken.changes, as_words) for a in answers_html]
 
     words = len(spoken.question_text().split())
     if spoken.skip is None and words > MAX_QUESTION_WORDS:
@@ -239,6 +240,51 @@ def _say_letters(t: str, changes: set[str]) -> str:
     return new
 
 
+# A mnemonic's words are written in capitals to show their letters ("PLANTS Grow FaST"), and the
+# voice spells capitals out when other words follow: "P L A N T S". Words in a mnemonic that can be
+# said are read as words; letters that can't ("HGPRT", "LMNOP") are still spelled out.
+MNEMONIC_PHRASE = re.compile(
+    r"(?i)\bmnemonics?\b[^\"“{]{0,20}(?:[\"“]([^\"”]{2,80})[\"”]|\{\{c\d+::((?:(?!\}\}|::).){2,80}))")
+ONSETS = {"bl", "br", "ch", "cl", "cr", "dr", "fl", "fr", "gl", "gr", "kn", "ph", "pl", "pr", "qu", "sc",
+          "sh", "sk", "sl", "sm", "sn", "sp", "st", "sw", "th", "tr", "tw", "wh", "wr"}
+CLUSTERS = {"str", "spr", "scr", "spl", "thr", "chr", "shr", "sch", "phr", "ngs", "nts", "rst", "lts",
+            "rts", "mps", "nds", "rds", "lds", "sts", "cts", "pts", "nch", "tch", "rch", "lch", "ght",
+            "rth", "nth", "rks", "lks", "nks", "mbs", "rms", "lms", "rns", "rps", "lps", "rbs", "rgs"}
+
+# Three capitals are mostly an acronym; these small words are the exceptions the voice spells out.
+SMALL_WORDS = {"and", "are", "but", "can", "for", "get", "got", "had", "has", "her", "him", "his", "how",
+               "its", "not", "our", "the", "was", "you"}
+
+
+def _sayable(w: str) -> bool:
+    """Whether letters can be said as a word: a vowel, and consonants that English puts together."""
+    lw = w.lower()
+    lead = re.match(r"[^aeiouy]*", lw).group(0)
+    return (bool(re.search(r"[aeiouy]", lw))
+            and bool(re.search(r"[^aeiouy]", lw))
+            and (len(lead) <= 1 or lead in ONSETS or lead in CLUSTERS)
+            and all(run in CLUSTERS for run in re.findall(r"[^aeiouy]{3,}", lw))
+            and not re.search(r"(.)\1\1", lw))
+
+
+def mnemonic_words(front_html: str) -> set[str]:
+    """Capital words in the card's mnemonic phrases that should be said as words."""
+    if "nemonic" not in front_html:
+        return set()
+    inline = r"(?:</?(?:b|i|u|em|strong|span|font|mark|s|strike)\b[^>]*>)+"
+    plain = html.unescape(re.sub(r"<[^>]+>", " ", re.sub(rf"(?i){inline}", "", front_html)))
+    found = set()
+    for m in MNEMONIC_PHRASE.finditer(plain):
+        for w in re.findall(r"(?<![\w'])[A-Za-z]{3,}(?![\w])", m.group(1) or m.group(2)):
+            short = len(w) == 3 and w.isupper()  # mostly acronyms (HIV), apart from a few small words
+            plural = w[-1] == "s" and w[:-1].isupper()  # an acronym's plural ("NSAIDs")
+            if (not plural and sum(c.isupper() for c in w) >= 2 and not SPELL_OUT.fullmatch(w) and w not in WORDS
+                    and not MIXED_CASE.fullmatch(w)
+                    and (w.lower() in SMALL_WORDS if short else _sayable(w))):
+                found.add(w)
+    return found
+
+
 def _strip_tags(h: str) -> str:
     return re.sub(r"<[^>]+>", " ", h)
 
@@ -278,8 +324,9 @@ def _drop_repeated_abbreviation(text: str, changes: set[str]) -> str:
     return re.sub(r"((?:\b[\w-]+\s+){0,8}[\w-]+)\s*\(([A-Za-z0-9]{2,7})\)", check, text)
 
 
-def speakable(h: str, changes: set[str] | None = None) -> str:
+def speakable(h: str, changes: set[str] | None = None, as_words: set[str] | None = None) -> str:
     changes = changes if changes is not None else set()
+    as_words = as_words or set()
     t = h
     # Superscripts/subscripts become plain characters so ions and formulas can be matched.
     t = re.sub(r"<sup>\s*(.*?)\s*</sup>", lambda m: _sup(m.group(1), changes), t, flags=re.S | re.I)
@@ -337,6 +384,9 @@ def speakable(h: str, changes: set[str] | None = None) -> str:
         if w.endswith(".") and w[:-1] in WORDS:  # "Tx." at the end of a sentence
             changes.add("abbreviations")
             return WORDS[w[:-1]] + "."
+        if w.rstrip(".") in as_words:
+            changes.add("mnemonic words")
+            return w.lower()
         return w
 
     t = re.sub(r"(?<![\w/])[A-Za-z][\w./]*(?![\w])", word, t)

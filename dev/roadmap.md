@@ -95,3 +95,4 @@ Measured 2026-12-06 with `tools/voice_speed.py`: one copy keeps the card only 20
   - Audio is made only on a button press (or on closing Anki, if that's on), never on sync or open; Anki's box says "✓ Audio ready for today and tomorrow" or how many cards still need it.
   - Study time counts at most 40 s between answers, in Audio stats and on the phone: a few long stops had been a third of the measured session time.
   - Parked: phone answers straight to AnkiWeb (not possible), and one-press "apply then sync again" (declined for now).
+- **Dec 12:** mnemonics written in capitals are said as words ("PLANTS Grow FaST" was spelled out: the voice spells capitals when other words follow). 196 of 50,613 cards in a real collection got new text. A day the phone seemed short of cards was checked against Anki's backups: for that day Anki had 414 cards due, the phone's list 370, and the 44 left out were the usual ones (15 pictures on the front, 27 one-by-one lists, 2 others).

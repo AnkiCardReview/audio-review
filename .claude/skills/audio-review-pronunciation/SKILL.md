@@ -26,6 +26,8 @@ that fix pronunciation, in the order they matter:
 - `CAPS_OMA` (VIPoma → Vipoma), `TWO_IN_WORD` (a 2 between letters was "to"), `LETTER_A`
   (a lone A before a word was "uh").
 - `UNITS`, `IONS`, `SYMBOLS`, Roman numerals (`ROMAN_CONTEXT`).
+- `mnemonic_words`: capital words inside a card's mnemonic phrase ("PLANTS Grow FaST") are read in
+  lower case when sayable, since misaki spells capitals out when other words follow.
 - Formatting tags inside a word (mnemonics like `<b>B</b>ad`) are removed without a space; between a
   digit and a letter they become a space.
 
