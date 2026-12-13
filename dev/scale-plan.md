@@ -99,6 +99,8 @@ website. Even 0.1% of a million users giving $2 a month is $2,000, well over the
 3. **Optional extras,** never the core: priority help, early test builds.
 4. **Self-hosting stays possible** (AGPL): a school, a club or a power user can run their own relay.
 
+**Future idea (the maintainer, December 2026): paid access by licence key.** No server-side features (no shared library, no cloud voicing): the app itself would be paid. Sketch: buy through a merchant of record (Paddle or Lemon Squeezy: they handle sales tax and VAT), get a key, enter it once in Anki's Settings. A key check in the add-on or phone app alone can be patched out (that code is readable), so the relay, which already exists, would check the key when a phone pairs, with a limit on computers and phones per key. Versions already released under AGPL stay free to use and fork. Before charging: a business entity, terms, a refund policy and PRIVACY.md updated (emails and purchase records would be kept). Not decided: price, a free trial, what stays free.
+
 **Never:** ads, selling or analysing data (the privacy promise), limits on reviews a day, paywalls
 on making audio, or a free tier made worse to push people to pay.
 
