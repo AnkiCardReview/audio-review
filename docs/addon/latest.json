@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
-  "build": 1797135886,
+  "build": 1797135936,
   "file": "audio_review.ankiaddon",
-  "size": 222941,
-  "sha256": "56bceea3d36fe7590f593ecedc5fec3cf60be75626e4f41d67db589c38891b43",
+  "size": 223065,
+  "sha256": "c629889ef5c26c3dcbef0df0d3c46e4097f23747413889460ede19d2f6aa64e6",
   "min_point_version": 241100,
-  "source": "39f11964b5b464b7c1dfa23ee960a9cffa02c268283e7a68211b822efd60a4bf",
-  "notes": "After an update, closing Anki no longer starts a send or makes audio until Anki has restarted with the new version. Deck tick boxes show on a Mac; Play order has a Remove button."
+  "source": "df35bbfa9eaccd2fc1b758abc3b3ce66e7dcad41764f963d376a61d87d456aca",
+  "notes": "Send to phone asks before waiting to make audio on battery, instead of sending only what's ready. After an update, nothing is sent or made until Anki restarts. Deck tick boxes show on a Mac."
 }

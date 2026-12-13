@@ -267,11 +267,17 @@ def send_to_car() -> None:
         if not pack["cards"]:
             showInfo(no_cards_message(pack))
             return
-        plugged = on_charger()
-        start_send(pack, voice=plugged, window=True, live=True)
         missing = missing_audio(pack)
-        tooltip("Open Audio Review on your phone and keep its screen on: the audio goes straight to it."
-                + (f" {missing} cards need audio first: plug in to make it." if missing and not plugged else ""),
+        voice = True
+        if missing and not on_charger():
+            # Audio is only made while plugged in (it takes a while and uses a lot of power). Ask
+            # rather than quietly sending only what's ready.
+            voice = askUser(
+                f"{missing:,} cards need audio first, and your computer is on battery. Audio is only made "
+                "while it's plugged in.\n\nYes: plug in now, and it starts as soon as you do (the window "
+                "says it's waiting meanwhile).\nNo: send just the cards that already have audio.")
+        start_send(pack, voice=voice, window=True, live=True)
+        tooltip("Open Audio Review on your phone and keep its screen on: the audio goes straight to it.",
                 period=10000)
 
     QueryOp(parent=mw, op=build, success=done).with_progress("Building the card list…").run_in_background()
