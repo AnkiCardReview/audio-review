@@ -61,8 +61,9 @@ Making audio stays on each person's computer, so it never becomes a server cost 
 ## Code changes, by stage
 
 **Before the beta grows** (the first wall is real now):
-1. Relay guard on database size: hold back audio uploads above ~400 MB; lists, answers and reports
-   always go through.
+1. ~~Relay guard on database size~~: built December 2026 (audio waits above 350 MB stored; lists,
+   answers and reports always go through). Enough for the first beta (3 first days at once is
+   240 MB at most).
 2. Audio bundles to R2, with a guard that keeps usage inside the free tier until the maintainer
    decides otherwise. Turn on Cloudflare's usage alerts.
 3. Bundles of ~8 MB; the phone deletes bundles in one request; the list and its note in one upload.

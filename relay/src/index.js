@@ -33,6 +33,10 @@
 // cap on uploads per box keeps one runaway laptop from using up the allowance for everyone.
 // The box cap keeps one user (say, a phone that never fetches its audio) from filling the
 // database: the laptop holds back further audio until the phone has fetched what's waiting.
+// The database guard does the same for everyone together: D1's free plan holds 500 MB, and if it
+// filled, every write would fail, lists and answers too. Above AUDIO_GUARD_BYTES in all, audio
+// uploads get the same "box is full" answer (the add-on keeps the rest for its next send), while
+// lists, answers and reports always go through.
 
 const MAX_FILE_BYTES = 1_900_000; // D1 rows top out at 2 MB
 const MAX_BOX_BYTES = 100_000_000; // the laptop keeps what's waiting under 80 MB
@@ -45,6 +49,22 @@ const MAX_REPORTS_PER_SENDER = 20; // a day
 const MAX_REPORTS_PER_DAY = 100; // everyone together: at most 100 x 100 KB x 30 days = 300 MB, under D1's free 500 MB
 const REPORT_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 const NAME = /^[a-z0-9][a-z0-9/_.-]{0,127}$/;
+const AUDIO_GUARD_BYTES = 350_000_000; // of D1's free 500 MB; the rest is room for lists, answers and reports
+const TOTAL_CACHE_MS = 60_000; // the total is read at most once a minute per Worker instance
+
+let total = { bytes: 0, at: 0 };
+// Everything stored: every box's running total plus the reports. Cached for a minute, so audio
+// uploads don't each read every box's row (D1 counts rows read against a daily allowance).
+async function storedBytes(env) {
+  if (Date.now() - total.at < TOTAL_CACHE_MS) return total.bytes;
+  const boxes = await env.DB.prepare("SELECT coalesce(sum(bytes), 0) AS n FROM boxes").first();
+  let reports = 0;
+  try {
+    reports = (await env.DB.prepare("SELECT coalesce(sum(length(data)), 0) AS n FROM reports").first()).n;
+  } catch { /* no reports table yet */ }
+  total = { bytes: boxes.n + reports, at: Date.now() };
+  return total.bytes;
+}
 
 export default {
   async fetch(request, env) {
@@ -141,6 +161,7 @@ async function route(request, env) {
         "UPDATE boxes SET bytes = max(0, bytes - ?), writes = CASE WHEN day = ? THEN writes + 1 ELSE 1 END, day = ? WHERE box = ?"
       ).bind(freed, day, day, box),
     ]);
+    total.bytes -= freed;
     return json({ ok: true, deleted: results.length });
   }
 
@@ -149,6 +170,10 @@ async function route(request, env) {
     if (body.byteLength > MAX_FILE_BYTES) return json({ error: "file too large" }, 413);
     const old = await oldSize(env, box, name);
     if (owner.bytes - old + body.byteLength > MAX_BOX_BYTES) return json({ error: "box is full" }, 413);
+    const guard = Number(env.AUDIO_GUARD_BYTES) || AUDIO_GUARD_BYTES;
+    if (name.startsWith("audio/") && (await storedBytes(env)) + body.byteLength > guard) {
+      return json({ error: "box is full (the relay is nearly full: audio waits, lists and answers don't)" }, 413);
+    }
     const updated = Date.now();
     await env.DB.batch([
       env.DB.prepare(
@@ -159,6 +184,7 @@ async function route(request, env) {
         "UPDATE boxes SET bytes = max(0, bytes - ? + ?), writes = CASE WHEN day = ? THEN writes + 1 ELSE 1 END, day = ? WHERE box = ?"
       ).bind(old, body.byteLength, day, day, box),
     ]);
+    total.bytes += body.byteLength - old;
     return json({ ok: true, updated });
   }
 
@@ -170,6 +196,7 @@ async function route(request, env) {
         "UPDATE boxes SET bytes = max(0, bytes - ?), writes = CASE WHEN day = ? THEN writes + 1 ELSE 1 END, day = ? WHERE box = ?"
       ).bind(old, day, day, box),
     ]);
+    total.bytes -= old;
     return json({ ok: true });
   }
 
@@ -178,6 +205,7 @@ async function route(request, env) {
       env.DB.prepare("DELETE FROM files WHERE box = ?").bind(box),
       env.DB.prepare("DELETE FROM boxes WHERE box = ?").bind(box),
     ]);
+    total.at = 0; // read the total again next time
     return json({ ok: true });
   }
 

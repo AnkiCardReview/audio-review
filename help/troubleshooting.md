@@ -71,7 +71,7 @@ On purpose. A new card is best met on the screen, where you can read it properly
 ### Voice setup failed
 The voice downloads by itself the first time the setup window opens. If it stopped:
 - Check your internet connection and press **Try again** (at the bottom of the setup window, or in Settings ▸ Voice). It continues where it stopped.
-- It needs about 650 MB of free disk space.
+- It needs about 1 GB of free disk space (1.7 GB more for the NVIDIA option).
 - Corporate or school computers sometimes block downloads from GitHub or PyPI; try another network.
 - Details are in `CarReview/setup.log` in your home folder. **Tools ▸ Audio Review ▸ Report a problem** sends it along with your description.
 

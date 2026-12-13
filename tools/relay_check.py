@@ -125,6 +125,33 @@ def main() -> None:
     else:
         print("(no reports key here: reading reports not checked)")
 
+    # The database guard, only against a local relay started with a small guard, e.g.
+    #   wrangler dev --local --var AUDIO_GUARD_BYTES:5000000
+    # (production's is 350 MB, which a check can't fill).
+    guard = int(os.environ.get("RELAY_GUARD_BYTES") or 0)
+    if guard:
+        q = Pairing.new()
+        gbox, gauth = f"{RELAY}/{q.box_id}", {"X-Write-Key": q.write_key}
+        refused, sent_audio = None, 0
+        for i in range(guard // 1_500_000 + 3):
+            r = requests.put(f"{gbox}/audio/g{i}", data=os.urandom(1_500_000), headers=gauth, timeout=60)
+            if r.status_code == 413:
+                refused = r
+                break
+            sent_audio += r.ok
+        check(f"audio refused once the relay is nearly full, after {sent_audio} files "
+              f"({refused.status_code if refused is not None else 'never'})",
+              refused is not None and "full" in refused.text and sent_audio >= 1)
+        r = requests.put(f"{gbox}/list", data=b"x" * 200_000, headers=gauth, timeout=60)
+        check(f"a list still goes through when it's nearly full ({r.status_code})", r.ok)
+        r = requests.put(f"{gbox}/grades/g1", data=b"answers", headers=gauth, timeout=60)
+        check(f"answers still go through when it's nearly full ({r.status_code})", r.ok)
+        requests.delete(f"{gbox}/audio/g0", headers=gauth, timeout=30)
+        requests.delete(f"{gbox}/audio/g1", headers=gauth, timeout=30)
+        r = requests.put(f"{gbox}/audio/again", data=os.urandom(1_500_000), headers=gauth, timeout=60)
+        check(f"audio goes again once the phone has fetched some ({r.status_code})", r.ok)
+        requests.delete(gbox, headers=gauth, timeout=30)
+
     print(f"\n{sum(results)} of {len(results)} checks passed")
     sys.exit(0 if all(results) else 1)
 

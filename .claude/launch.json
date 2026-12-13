@@ -32,6 +32,26 @@
         "relay/.wrangler/state"
       ],
       "port": 8787
+    },
+    {
+      "name": "relay-local-guard",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "relay/node_modules/wrangler/bin/wrangler.js",
+        "dev",
+        "--config",
+        "relay/wrangler.toml",
+        "--local",
+        "--port",
+        "8788",
+        "--ip",
+        "127.0.0.1",
+        "--var",
+        "AUDIO_GUARD_BYTES:5000000",
+        "--persist-to",
+        "relay/.wrangler/state-guard"
+      ],
+      "port": 8788
     }
   ]
 }

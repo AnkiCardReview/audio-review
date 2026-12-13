@@ -19,7 +19,7 @@ decks whose owners agree.
 |---|---|
 | Install the add-on | seconds |
 | Choose decks | a minute |
-| Voice setup | ~650 MB download (the voice, its speech engine and language tools); 25–30 s on a fast connection |
+| Voice setup | ~340 MB download, ~1 GB on disk (the voice, its speech engine and language tools); 25–30 s on a fast connection |
 | Scan the QR code | a minute |
 | Make audio | ~6 minutes per 100 cards on a laptop, under 1 with NVIDIA (4 copies of the voice): hours for a big deck on a laptop, about two days for all of AnKing |
 

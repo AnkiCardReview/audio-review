@@ -8,6 +8,8 @@ Thanks for trying Audio Review before it's on AnkiWeb. To install and set it up,
 - **Open Anki on your computer most days.** The phone gets new cards only when Anki opens, syncs or closes. Each send covers today and tomorrow, so the phone runs out after a day or two without Anki.
 - **Cloze cards you've already started**, in English. New cards and other card types stay in Anki as usual.
 - **The first audio takes a while.** It's made on your computer, about 2 clips a card, only while it's plugged in. Measured: about 6 minutes per 100 cards on a slow laptop, 3–4 minutes on a fast desktop, under a minute with an NVIDIA graphics card. After that only new cards need audio. Keep the lid open while it works.
+- **Lots of cards a day (500 or more)?** The first time, use **Tools ▸ Audio Review ▸ Make audio for whole decks…** once, overnight while plugged in (1,000 cards take about an hour on a slow laptop). After that each day is quick. On the phone, raise **Storage** to 2–3 GB so it keeps your audio instead of downloading it again.
+- **Keep the phone app open on your first day.** Right after scanning the QR code, leave Audio Review open on your phone while your computer makes and sends the first audio. The phone fetches it as it arrives, which frees the mailbox for the rest. If the window on your computer says the rest of the audio goes later, open Audio Review on your phone, then sync Anki once more.
 - **Your answers change your Anki schedule,** through Anki's own scheduler, as if you'd pressed the buttons in Anki. The first time, leave *Apply my phone answers without asking* off (Settings ▸ Options) so you see what each batch will do. Anki makes a backup first, and **Edit ▸ Undo** reverts the lot.
 - **In the car:** set up and tap Start before you drive, then use only the steering-wheel buttons. Never look at or touch the phone while driving.
 
@@ -16,7 +18,7 @@ Thanks for trying Audio Review before it's on AnkiWeb. To install and set it up,
 - **Mac:** each new version is set up and run automatically on an Apple-silicon Mac on GitHub before it reaches you (voice setup, making audio, the next day's list, two computers). Nobody uses it on a Mac day to day yet, so tell us how it goes, especially the progress window and whether the Mac stays awake while it makes audio. Intel Macs aren't checked.
 - **Android:** should work, not tested yet. Please check the headphone buttons, adding it to the Home screen, and that it keeps playing with the screen locked.
 - **Linux:** should work, not tested.
-- **Anki 24.11 or newer.** About 650 MB of disk space.
+- **Anki 24.11 or newer.** About 1 GB of disk space for the voice (1.7 GB more if you choose to use an NVIDIA graphics card), plus about 60 KB for each card's audio: about 300 MB for 5,000 cards.
 
 ## Updates
 New test builds come often. The **Audio Review** box under your decks says **An update is ready** with an **Update** button; nothing installs until you press it, and your settings, pairing and audio are kept. Then restart Anki. (The check fetches one small file from the Audio Review website and sends nothing about you.) The phone app updates itself.
