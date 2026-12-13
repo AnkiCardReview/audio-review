@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
-  "build": 1797132696,
+  "build": 1797133874,
   "file": "audio_review.ankiaddon",
-  "size": 221259,
-  "sha256": "22db867ab7d631226ce50b2f8896db4aa26874c7fb7267cbbef163f48fc7c025",
+  "size": 221710,
+  "sha256": "209fad6a660d904697eb6d1a85f2c51e7d1fe8e4bff559dbe11e76eff12160b9",
   "min_point_version": 241100,
-  "source": "62fe74fa982b25faf01efd5bd1f4ebfd3cfacdec0b79940640bee528af0b2a4a",
-  "notes": "Starts its helper without Anki's own Python settings, which could stop it starting on a Mac."
+  "source": "912a9c10d39b19718fbc9dc2219e6ecafb8e23885de89f0d3bffac58ddf6660a",
+  "notes": "On a Mac, voice setup no longer asks to install Apple's developer tools (they aren't needed)."
 }

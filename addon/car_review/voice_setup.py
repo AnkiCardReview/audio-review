@@ -177,7 +177,33 @@ def _env() -> dict:
         "UV_NO_CONFIG": "1",         # ignore any uv settings on this computer
         "VIRTUAL_ENV": "",
     })
+    shims = _mac_shims()
+    if shims:
+        env["PATH"] = str(shims) + os.pathsep + env.get("PATH", "")
     return env
+
+
+def _mac_shims() -> Path | None:
+    """On a Mac without Apple's command line developer tools, a stand-in install_name_tool that does
+    nothing. uv runs install_name_tool on the Python it installs (it only matters for building Python
+    extensions from source, which Audio Review never does); without the tools, macOS answers with a
+    popup offering to install them. uv carries on either way; this just spares people the popup."""
+    if sys.platform != "darwin":
+        return None
+    try:
+        if subprocess.run(["xcode-select", "-p"], capture_output=True, timeout=10).returncode == 0:
+            return None  # the tools are installed: the real one runs
+    except (OSError, subprocess.SubprocessError):
+        pass
+    shims = TOOLS / "mac-shims"
+    try:
+        shims.mkdir(parents=True, exist_ok=True)
+        tool = shims / "install_name_tool"
+        tool.write_text("#!/bin/sh\n# Audio Review: skipped (no developer tools on this Mac; not needed).\nexit 0\n")
+        tool.chmod(0o755)
+    except OSError:
+        return None
+    return shims
 
 
 def _run(args: list, label: str, report: Report, cancelled: Callable[[], bool], check: bool = True) -> None:
