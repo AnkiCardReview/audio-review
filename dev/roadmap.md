@@ -43,7 +43,7 @@ Measured 2026-12-06 with `tools/voice_speed.py`: one copy keeps the card only 20
    - Saves hours of voicing for new users; ~6 GB for a fully used AnKing deck.
    - Without a card: shard across up to 10 free D1 databases.
 3. **Small beta (December 2026):** testers install test builds from `docs/addon/`, which update themselves (`updates.py`); guide in `help/beta.md`.
-   - **Mac:** GitHub Actions runs voice setup, audio, the next day's list and two computers on an Apple-silicon Mac for every push, but nobody has used it on a real Mac day to day. First Mac tester's numbers go here. Intel Macs aren't checked (GitHub's Intel runners are being retired).
+   - **Mac:** the maintainer's own Apple-silicon Mac (M5: 181 cards, 322 clips in about 5 minutes), plus the GitHub checks run by hand before releases that change setup or the helper (voice setup, audio, the next day's list and two computers). Older Apple-silicon and Intel Macs aren't checked (GitHub's Intel runners are being retired).
    - **Android:** untested.
    - **Two people on one computer** (two Anki profiles, two phones) isn't supported: settings and pairing are per computer, so Audio Review is locked to one profile. Supporting it means a pairing and a `CarReview` subfolder per profile.
 4. **Before going public** (the full order is in [launch-plan.md](launch-plan.md)):

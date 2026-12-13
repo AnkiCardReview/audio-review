@@ -1,7 +1,7 @@
 # Launch plan: from personal testing to AnkiWeb
 
 Written December 2026. Where Audio Review is now: phone app v32 and add-on test builds that update
-themselves; Windows + iPhone used every day by the maintainer; Mac checked by GitHub Actions only;
+themselves; Windows + iPhone used every day by the maintainer; Mac tested on the maintainer's own Mac (from December 2026);
 Android untested; Report a problem live; relay on Cloudflare's free plan.
 
 Nothing is published until the maintainer has tested it in real life and says so (roadmap goals).
