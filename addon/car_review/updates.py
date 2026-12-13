@@ -4,8 +4,8 @@ A release is `python tools/package_addon.py --release`, committed and pushed: it
 file and `latest.json` (its build number, size and SHA-256) in `docs/addon/`, which GitHub Pages
 serves. Each test build carries its own `build.json`.
 
-- **When:** once each time Anki opens, like Anki's own check for add-on updates, and from
-  Tools ▸ Audio Review ▸ Check for updates. One small file (latest.json) is fetched; nothing about
+- **When:** each time Anki opens, like Anki's own check for add-on updates, after each Anki sync
+  (for people who leave Anki open for days), and from Tools ▸ Audio Review ▸ Check for updates. One small file (latest.json) is fetched; nothing about
   you or your cards is sent. Settings ▸ Options turns the automatic check off.
 - **Nothing runs by itself:** a newer build shows in Anki's Audio Review box with an Update
   button. Updating downloads the file, checks its size and SHA-256, installs it with Anki's own

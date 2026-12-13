@@ -14,7 +14,7 @@ Thanks for trying Audio Review! Set it up with [Getting started](setup.md). A fe
 Windows + iPhone daily. Mac: checked automatically, not used daily yet, so tell us how it goes. Android and Linux: should work, untested.
 
 ## Updates
-When the box under your decks says **An update is ready**, press **Update** and restart Anki. The phone app updates itself.
+Audio Review checks for updates when Anki opens or syncs. When the box under your decks says **An update is ready**, press **Update**, then restart Anki (the box reminds you until you do). The phone app updates itself.
 
 ## Something wrong?
 **Report a problem**: in Anki, **Tools ▸ Audio Review ▸ Report a problem**; on the phone, **More ▸ Report a problem**. Say what happened and roughly when. It sends logs and counts, never card text (**See exactly what's sent** shows it all).

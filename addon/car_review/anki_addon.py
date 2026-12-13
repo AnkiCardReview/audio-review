@@ -397,6 +397,7 @@ def on_sync_finished() -> None:
         startup_check()
     else:
         keep_in_step_soon()
+        check_for_updates(after_sync=True)  # for people who leave Anki open for days
 
 
 # ---------- Keeping the phone in step while Anki stays open ----------
@@ -670,13 +671,15 @@ def anki_point_version() -> int:
     return point_version()
 
 
-def check_for_updates(manual: bool = False) -> None:
-    """Once when Anki opens (if Settings ▸ Options allows it), and from the menu. Only fetches
-    latest.json; a newer build shows in Audio Review's box with an Update button."""
+def check_for_updates(manual: bool = False, after_sync: bool = False) -> None:
+    """When Anki opens and after each Anki sync (if Settings ▸ Options allows it), and from the menu.
+    Only fetches latest.json (one small file); a newer build shows in Audio Review's box with an
+    Update button, and once installed the box says to restart Anki until it is."""
     global _checked_updates
     if not manual:
-        if _checked_updates or not setting("check_updates") or not updates.updatable():
-            return
+        if ((_checked_updates and not after_sync) or not setting("check_updates") or not updates.updatable()
+                or updates.installed_now()):
+            return  # an installed update only waits for the restart the box asks for
         _checked_updates = True
     elif not updates.updatable():
         showInfo("This copy of Audio Review wasn't installed from a test build, so it isn't updated from here. "

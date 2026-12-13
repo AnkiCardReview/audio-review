@@ -407,7 +407,7 @@ class SettingsDialog(QDialog):
         layout.addWidget(small("A box under your decks: what was sent, what your phone has, what's running "
                                "now, and the buttons."))
 
-        self.check_updates = QCheckBox("Check for Audio Review updates when Anki opens")
+        self.check_updates = QCheckBox("Check for Audio Review updates when Anki opens or syncs")
         self.check_updates.setChecked(bool(self.config.get("check_updates", True)))
         layout.addWidget(self.check_updates)
         layout.addWidget(small("It fetches one small file from the Audio Review website; nothing about you or "
