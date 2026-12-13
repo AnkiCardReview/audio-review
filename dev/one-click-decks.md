@@ -5,7 +5,9 @@ code, and the phone is ready to play within minutes, with no voice download and 
 on their computer, for decks the shared library covers (AnKing first). Waits for: the audio format
 (format test), the domain, AnKing's OK, and a card on Cloudflare for R2.
 
-**Parked (December 2026), by the maintainer's decision:** no shared library for decks someone else
+**Dropped (December 2026), by the maintainer's decision:** hosting other people's decks' audio is too hard legally, even with permission sought. Per-user cloud voicing (below) stays a possible paid option: each user's own text voiced for them alone, nothing shared between users (no re-using one user's clips for another), nothing kept after delivery. The rest of this page is kept for reference.
+
+**Earlier (parked):** no shared library for decks someone else
 owns until that owner agrees. AnkiHub's terms (community.ankihub.net/tos, January 2025) license
 shared decks "for personal studies" and forbid reproducing "any portion" of the content, including
 "derived artifacts". Audio each user's own computer makes from their own copy, sent encrypted only
