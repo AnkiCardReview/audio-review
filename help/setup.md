@@ -43,7 +43,7 @@ Anki's Audio Review box (under your decks) says when it's needed:
 
 **Other ways to answer.** Press ⏮ twice on a question to go back a card, three times to skip it. **Walking mode** on the phone turns the screen into two big buttons. A Bluetooth remote: **Remote ▸ Set up my remote** on the phone.
 
-**Lots of new cards?** Press **Make audio for today and tomorrow** and leave it running overnight, then Send to phone in the morning.
+**Lots of new cards?** Before bed, press **Make audio for today and tomorrow** (or **Tools ▸ Audio Review ▸ Make audio for whole decks**) and leave it running: plugged in, **lid open** (closing it puts the computer to sleep; the screen going dark is fine). In the morning, open Audio Review on your phone and press **Send to phone**.
 
 **Settings:** Tools ▸ Audio Review ▸ Settings, or **Settings…** in the box.
 

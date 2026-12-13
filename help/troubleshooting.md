@@ -56,7 +56,7 @@ Your computer hasn't sent anything yet. On the computer:
 Audio is made on your computer. The first time, it takes about 4 seconds a card on a slow laptop, well under a second with an NVIDIA graphics card; after that only new cards need audio.
 - Open Audio Review on the phone, then press **Send to phone** in Anki: it makes the audio, then sends it. For many cards, press **Make audio for today and tomorrow** first and let it run (say overnight), then **Send to phone** with the phone open.
 - A small window shows progress. You can keep using the computer. On battery it drains faster, so plug in for big batches.
-- Leave the lid open while it works: closing the lid usually puts the computer to sleep.
+- Leave the lid open while it works: closing the lid puts the computer to sleep, and no program can stop that. The screen turning off or locking is fine: Audio Review keeps the computer awake until the job is done.
 - While **Send to phone** runs, cards reach the phone every minute or so as their audio is made, so you don't need to wait for the end.
 
 ### "Audio for N more cards is ready on your computer"
