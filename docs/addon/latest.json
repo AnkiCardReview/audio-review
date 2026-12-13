@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
-  "build": 1797134280,
+  "build": 1797134327,
   "file": "audio_review.ankiaddon",
-  "size": 222150,
-  "sha256": "5a91164061b105e4927945addd26ee18c3db03d20df3df43fe1d7a89041fd915",
+  "size": 222666,
+  "sha256": "0ca8fd762e669ae4529d154be992c6c71757a7c420a828120d38eda9c7169eba",
   "min_point_version": 241100,
-  "source": "8d17f50ddbdfb7b8aebc2a7fac6cb19fe1b320493fd7e5d19b9f00337737a34d",
-  "notes": "On a Mac, voice setup no longer asks to install Apple's developer tools. Updates are also looked for after each Anki sync. Play order has a Remove button."
+  "source": "a5863c2dbd5af547a74a9e5e99421b118f660c7a694770c6e9f9605a18aad0b4",
+  "notes": "Deck tick boxes now show on a Mac, and Play order has a Remove button. On a Mac, voice setup no longer asks to install Apple's developer tools. Updates are also looked for after each Anki sync."
 }

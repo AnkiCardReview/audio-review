@@ -290,6 +290,13 @@ class SettingsDialog(QDialog):
         row = QHBoxLayout()
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Deck", "Due today"])
+        # Tick boxes drawn by us: Anki's style on a Mac drew none at all in this list (seen in dark mode).
+        tick = (Path(__file__).resolve().parent / "icons" / "check.svg").as_posix()
+        self.tree.setStyleSheet(
+            "QTreeView::indicator { width: 14px; height: 14px; border: 1px solid palette(text); border-radius: 3px;"
+            " background: palette(base); }"
+            "QTreeView::indicator:checked { background: palette(highlight); border-color: palette(highlight);"
+            f' image: url("{tick}"); }}')
         self.tree.header().setStretchLastSection(False)
         self.tree.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.tree.header().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
