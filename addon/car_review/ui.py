@@ -31,6 +31,7 @@ class Progress:
         self.total = 0
         self.phase = ""                # what's happening right now, e.g. "Loading the voice"
         self.note = ""                 # a warning line, e.g. a warning to show
+        self.quiet_note = QUIET_NOTE   # the grey line under the progress when all is well
         self.stats = {"made": 0, "ready": None, "uploads": 0}
         self.events: list[tuple[float, str, str]] = []  # (time, text, kind) for the activity log
         self.finished = False
@@ -214,7 +215,7 @@ def run_with_window(progress: Progress, work) -> None:
     heading.grid(row=0, column=0, sticky="w")
     pill = tk.Label(top, text="Working", font=(SANS, 9, "bold"), padx=px(10), pady=px(2))
     pill.grid(row=0, column=1, sticky="e")
-    note = tk.Label(page, text=QUIET_NOTE, font=(SANS, 9), bg=BG, fg=MUTED, anchor="w", justify="left")
+    note = tk.Label(page, text=progress.quiet_note, font=(SANS, 9), bg=BG, fg=MUTED, anchor="w", justify="left")
     note.grid(row=1, column=0, sticky="ew", pady=(px(2), px(12)))
 
     bar = ttk.Progressbar(page, style="Bar.Horizontal.TProgressbar", mode="determinate", maximum=100)
@@ -321,7 +322,7 @@ def run_with_window(progress: Progress, work) -> None:
                 counts.config(text=progress.result.split(". ")[0].rstrip(".") + ".")
                 eta.config(text=f"Took {fmt_duration(time.time() - progress.started)}")
                 tile_values["elapsed"].config(text=fmt_clock(time.time() - progress.started))
-                note.config(text=QUIET_NOTE if not progress.failed else "Details are in CarReview/helper.log.",
+                note.config(text=progress.quiet_note if not progress.failed else "Details are in CarReview/helper.log.",
                             fg=MUTED)
                 pause.pack_forget()
                 stop.pack_forget()
@@ -366,7 +367,7 @@ def run_with_window(progress: Progress, work) -> None:
                 eta.config(text=f"About {fmt_duration(left)} left")
             else:
                 eta.config(text="Working out time left…" if progress.total else "")
-        note.config(text=progress.note or QUIET_NOTE, fg=WARN if progress.note else MUTED)
+        note.config(text=progress.note or progress.quiet_note, fg=WARN if progress.note else MUTED)
         if not once:
             root.after(250, refresh)
 

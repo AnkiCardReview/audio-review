@@ -326,6 +326,7 @@ def _speed_test(progress: Progress) -> None:
     per = 2 if cores >= 4 else 1
     most = most_copies()
     keep_awake(True)
+    progress.quiet_note = "Keeps the computer busy for a few minutes: best while you're not using it."
     progress.unit = "steps"
     progress.step(0, most + 1)
     try:
@@ -1162,7 +1163,10 @@ def _prepare(pack_path: Path, progress: Progress) -> None:
     overnight = bool(pack.get("overnight"))  # Make audio for whole decks: the whole processor
     voice = Voice()
     CACHE.mkdir(parents=True, exist_ok=True)
-    be_gentle()  # low priority even overnight: anything else the computer does goes first
+    if overnight:  # normal priority: it's meant for when the computer isn't being used
+        progress.quiet_note = "Uses most of the computer to go faster: best while you're not using it."
+    else:
+        be_gentle()
     keep_awake(True)
     started = time.time()
     total = len(todo)
