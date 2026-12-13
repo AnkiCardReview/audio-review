@@ -283,8 +283,8 @@ class SettingsDialog(QDialog):
             layout.addWidget(QLabel("<b>1. Choose the decks to hear</b>"))
         else:
             layout.addWidget(heading("Decks"))
-        layout.addWidget(text("Subdecks come along. They play one deck at a time, in <b>Play order</b> (drag to "
-                              "change it). Only cloze cards are read, and only ones you've already seen: learn new "
+        layout.addWidget(text("Tick a deck to hear it, untick it to leave it out. Subdecks come along. They play one "
+                              "deck at a time, in <b>Play order</b> (drag to change it). Only cloze cards are read, and only ones you've already seen: learn new "
                               "cards in Anki first, where you can read them. The voice sometimes says a word wrong, "
                               "which is easy to spot once you know the card."))
         row = QHBoxLayout()
@@ -300,11 +300,14 @@ class SettingsDialog(QDialog):
         self.order.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         order_box.addWidget(self.order, 1)
         arrows = QHBoxLayout()
-        up, down = QPushButton("↑ Up"), QPushButton("↓ Down")
+        up, down, remove = QPushButton("↑ Up"), QPushButton("↓ Down"), QPushButton("Remove")
         up.clicked.connect(lambda: self.move_deck(-1))
         down.clicked.connect(lambda: self.move_deck(1))
+        remove.setToolTip("Stop playing the selected deck (the same as unticking it)")
+        remove.clicked.connect(self.remove_deck)
         arrows.addWidget(up)
         arrows.addWidget(down)
+        arrows.addWidget(remove)
         order_box.addLayout(arrows)
         row.addLayout(order_box, 2)
         layout.addLayout(row, 1)
@@ -366,6 +369,21 @@ class SettingsDialog(QDialog):
         item = self.order.takeItem(row)
         self.order.insertItem(row + step, item)
         self.order.setCurrentRow(row + step)
+
+    def remove_deck(self) -> None:
+        """Untick the selected Play order deck in the list of decks (which takes it out of Play order)."""
+        row = self.order.currentRow()
+        if row < 0:
+            return
+        name = self.order.item(row).text()
+        for item in self.all_items():
+            if self.tree_item_name(item) == name:
+                item.setCheckState(0, Qt.CheckState.Unchecked)  # deck_ticked takes it out of Play order
+                break
+        else:  # no longer in the collection: just drop it
+            self.order.takeItem(row)
+        if self.order.count():
+            self.order.setCurrentRow(min(row, self.order.count() - 1))
 
     def chosen_decks(self) -> list[str]:
         return [self.order.item(i).text() for i in range(self.order.count())]

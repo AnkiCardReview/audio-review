@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
-  "build": 1797134236,
+  "build": 1797134280,
   "file": "audio_review.ankiaddon",
-  "size": 221933,
-  "sha256": "9363fb5896c774cf614500a19261e92f0ac67abc4857ba4aab2b635f06ebb97f",
+  "size": 222150,
+  "sha256": "5a91164061b105e4927945addd26ee18c3db03d20df3df43fe1d7a89041fd915",
   "min_point_version": 241100,
-  "source": "9a08a2fc5a41a5f85107f94cde9de1eed1954e8e60ed1a1c13b312b574e8fc03",
-  "notes": "On a Mac, voice setup no longer asks to install Apple's developer tools. Updates are also looked for after each Anki sync, not only when Anki opens."
+  "source": "8d17f50ddbdfb7b8aebc2a7fac6cb19fe1b320493fd7e5d19b9f00337737a34d",
+  "notes": "On a Mac, voice setup no longer asks to install Apple's developer tools. Updates are also looked for after each Anki sync. Play order has a Remove button."
 }

@@ -150,6 +150,11 @@ def main() -> None:
     check(dialog.chosen_decks()[0] == "Medicine::Cardio", "Up at the top does nothing")
     items["Pharmacology"].setCheckState(0, Qt.CheckState.Unchecked)
     check(dialog.chosen_decks() == ["Medicine::Cardio", "Medicine"], "unticking removes from the play order")
+    items["Pharmacology"].setCheckState(0, Qt.CheckState.Checked)
+    dialog.order.setCurrentRow(2)
+    dialog.remove_deck()
+    check(dialog.chosen_decks() == ["Medicine::Cardio", "Medicine"]
+          and items["Pharmacology"].checkState(0) == Qt.CheckState.Unchecked, "Remove takes a deck out and unticks it")
 
     # Phone: a QR code for a pairing link, made without the helper.
     dialog.go(settings.STEPS.index("Phone"))
