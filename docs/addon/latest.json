@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
-  "build": 1797139631,
+  "build": 1797219860,
   "file": "audio_review.ankiaddon",
-  "size": 226304,
-  "sha256": "69986a418a5fb81634a9ed920b15e22db11a731a25ead68e2875bec0c1444e7b",
+  "size": 226791,
+  "sha256": "09a8039f7f9d22b3565758b672e6cd3bc4aef0bd032c608f3c6dccfa77724549",
   "min_point_version": 241100,
-  "source": "72cd310709eb5bc3ff61978fa9241d285aa7c28429ba20ee5dca8302c807a508",
-  "notes": "Make audio for whole decks runs at normal priority, so it goes as fast as the computer allows; everyday audio stays low priority."
+  "source": "01c6c87729730b95b818400d60365a687b2ecb0f737ce0f7d2fa20e8fd5687eb",
+  "notes": "Send to phone says clearly when it's waiting for your phone, and stops waiting after 3 minutes if the phone isn't open."
 }

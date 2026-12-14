@@ -41,6 +41,7 @@ class Progress:
         self.paused = False            # paused by the user
         self.stopped = False           # stop asked by the user
         self.windowless = False        # running with no window (quick sends while Anki is open)
+        self.waiting_until = 0.0       # all made, waiting for the phone (Send to phone): when it gives up
         self.started = time.time()
         self._recent: deque[float] = deque(maxlen=40)  # times of the last finished items
         self._resume = threading.Event()
@@ -143,6 +144,7 @@ ACCENT, OK, WARN, ERROR = "#2f6fed", "#1f8a4c", "#a8620b", "#c53030"
 PILLS = {  # state -> (text color, background)
     "Working": (ACCENT, "#e8f0fe"), "Paused": (WARN, "#fdf3e1"), "Stopping": (MUTED, "#eceff3"),
     "Stopped": (MUTED, "#eceff3"), "Done": (OK, "#e5f4eb"), "Error": (ERROR, "#fde8e8"),
+    "Waiting for phone": (WARN, "#fdf3e1"),
 }
 if sys.platform == "win32":
     SANS, MONO = "Segoe UI", "Consolas"
@@ -153,9 +155,13 @@ else:
 QUIET_NOTE = "Runs at low priority, so you can keep using your laptop."
 
 
-def confirm_stop(root) -> bool:
+def confirm_stop(root, waiting: bool = False) -> bool:
     from tkinter import messagebox
 
+    if waiting:
+        return messagebox.askyesno("Stop waiting for your phone?",
+                                   "Stop waiting? The audio stays on this computer. Next time, open Audio Review "
+                                   "on your phone first, then press Send to phone.", parent=root)
     return messagebox.askyesno("Stop making audio?",
                                "Stop now? Everything already made is kept, and next time it carries on from here.",
                                parent=root)
@@ -277,7 +283,7 @@ def run_with_window(progress: Progress, work) -> None:
     def ask_stop() -> None:
         if progress.finished:
             root.destroy()
-        elif progress.stopped or confirm_stop(root):
+        elif progress.stopped or confirm_stop(root, waiting=bool(progress.waiting_until)):
             progress.stop()
             refresh(once=True)
 
@@ -323,7 +329,7 @@ def run_with_window(progress: Progress, work) -> None:
                 eta.config(text=f"Took {fmt_duration(time.time() - progress.started)}")
                 tile_values["elapsed"].config(text=fmt_clock(time.time() - progress.started))
                 note.config(text=progress.quiet_note if not progress.failed else "Details are in CarReview/helper.log.",
-                            fg=MUTED)
+                            fg=MUTED, font=(SANS, 9))
                 pause.pack_forget()
                 stop.pack_forget()
                 close.pack(side="right")
@@ -357,9 +363,15 @@ def run_with_window(progress: Progress, work) -> None:
             set_pill("Paused")
             eta.config(text="Paused by you")
             pause.config(text="Resume")
+        elif progress.waiting_until:  # all made: only the phone's download is left
+            set_pill("Waiting for phone")
+            eta.config(text=f"Stops waiting in {fmt_clock(max(0, progress.waiting_until - time.time()))}")
+            pause.config(state="disabled")
+            stop.config(text="Stop waiting")
         else:
             set_pill("Paused" if progress.note else "Working")
-            pause.config(text="Pause")
+            pause.config(text="Pause", state="normal")
+            stop.config(text="Stop")
             left = progress.seconds_left()
             if progress.phase and progress.total:
                 eta.config(text=progress.phase)
@@ -367,7 +379,9 @@ def run_with_window(progress: Progress, work) -> None:
                 eta.config(text=f"About {fmt_duration(left)} left")
             else:
                 eta.config(text="Working out time left…" if progress.total else "")
-        note.config(text=progress.note or progress.quiet_note, fg=WARN if progress.note else MUTED)
+        note.config(text=progress.note or progress.quiet_note,
+                    fg=WARN if progress.note else ACCENT if progress.waiting_until else MUTED,
+                    font=(SANS, 10, "bold") if progress.waiting_until and not progress.note else (SANS, 9))
         if not once:
             root.after(250, refresh)
 

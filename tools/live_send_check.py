@@ -53,7 +53,7 @@ def pack(n=40, live=False):
 
 
 # Small numbers so a few fake clips need several hand-overs, and giving up takes seconds.
-TUNE = "h.LIVE_WINDOW = 25_000; h.LIVE_RESUME = 0; h.PHONE_HINT_AFTER = 3; h.PHONE_GIVE_UP = 8; h.BUNDLE_BYTES = 10_000"
+TUNE = "h.LIVE_WINDOW = 25_000; h.LIVE_RESUME = 0; h.PHONE_HINT_AFTER = 3; h.PHONE_GIVE_UP = 8; h.PHONE_GIVE_UP_UNSEEN = 6; h.BUNDLE_BYTES = 10_000"
 
 
 def send(p, wait=True):
