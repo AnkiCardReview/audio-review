@@ -34,7 +34,7 @@ from pathlib import Path
 import requests
 
 from .common import (CACHE, HAVE_CACHE, HOME, INBOX, LIST_SENT, OVERNIGHT, PACK, PAIRING, PHONE, RELAY, STATUS, VOICE_SPEED,
-                     note_phone, pid_alive, forget_what_phone_has, load_pairing, most_copies, overnight_plan,
+                     missing_text, note_phone, pid_alive, forget_what_phone_has, load_pairing, most_copies, overnight_plan,
                      pairing_link, this_computer, voice_options)
 from .pairing import Pairing, join_pairing, new_join_code
 from .ui import Progress, Stopped, run_with_window
@@ -608,16 +608,19 @@ class Outbox:
 
 def phone_list(pack: dict, cards: list[dict], pairing: Pairing, pending: int, unvoiced: int = 0,
                bundles: dict[str, int] | None = None, nxt: dict | None = None, ready_next: set | None = None,
-               unsent: int = 0, sending: int = 0) -> dict:
+               unsent: int = 0, sending: int = 0, unvoiced_today: int = 0, unsent_today: int = 0,
+               later_days: int = 1) -> dict:
     """The list the phone downloads (gzipped): clips named by their relay name, plus the bundles
     to fetch them from, and the next day's list (nxt) for the phone to switch to at the rollover."""
     ready_next = ready_next or set()
     bundles = bundles or {}
     # pending: cards still coming in this send; unvoiced: cards with no audio on the computer yet;
     # unsent: cards whose audio is made but not on the phone (it comes at the next Send to phone);
+    # *_today: how many of those are due today (the rest are for the coming later_days days);
     # sending: while Send to phone hands audio over live, when this list was put (the phone keeps
     # fetching for a few minutes after it).
     out = dict(pack, cards=[], pending=pending, unvoiced=unvoiced, unsent=unsent, sending=sending,
+               unvoiced_today=unvoiced_today, unsent_today=unsent_today, later_days=later_days,
                bundles=sorted(bundles), bundle_bytes=bundles)
     # Cards not on the phone yet still count as siblings for the phone's fallback: [note, day].
     sent = {c["cid"] for c in cards}
@@ -872,7 +875,8 @@ def send(pack_path: Path, progress: Progress) -> None:
         first = True
         live = phone_away = False
         picked = False  # the phone has picked something up in this send
-        unvoiced = unsent = 0
+        unvoiced = unsent = unvoiced_today = unsent_today = 0
+        later_days = 1
         ready: list[dict] = []
         while True:
             if not first:
@@ -1089,7 +1093,14 @@ def send(pack_path: Path, progress: Progress) -> None:
             ready = [cards[j] for j in sorted(ready_idx)]
             unvoiced = sum(1 for i, c in enumerate(pack["cards"]) if i not in ready_idx and not cached(c))
             unsent = main - sum(1 for j in ready_idx if j < main) - unvoiced
-            put_list(pack, ready, pending=0, unvoiced=unvoiced, unsent=unsent, sending=0)
+            # Today's (or overdue) cards apart from the coming days', so every message can say which.
+            today_missing = [c for i, c in enumerate(pack["cards"])
+                             if i not in ready_idx and c["due_day"] <= pack["anki_today"]]
+            unvoiced_today = sum(1 for c in today_missing if not cached(c))
+            unsent_today = len(today_missing) - unvoiced_today
+            later_days = max([c["due_day"] - pack["anki_today"] for c in pack["cards"]] + [1])
+            put_list(pack, ready, pending=0, unvoiced=unvoiced, unsent=unsent, sending=0,
+                     unvoiced_today=unvoiced_today, unsent_today=unsent_today, later_days=later_days)
             ready = [c for c in ready if not c.get("next_only")]
             log(f"sent: {len(ready)} cards, {outbox.uploads} audio bundles uploaded, "
                 f"{len(outbox.have)} clips already on the phone"
@@ -1107,19 +1118,21 @@ def send(pack_path: Path, progress: Progress) -> None:
             break
         state = "stopped" if progress.stopped else "done"
         write_status(state=state, ready=len(ready), total=len(pack["cards"]), made=made, unvoiced=unvoiced,
-                     unsent=unsent, phone_away=phone_away, elapsed=int(time.time() - started), made_at=pack["made_at"])
+                     unsent=unsent, unvoiced_today=unvoiced_today, unsent_today=unsent_today,
+                     later_days=later_days, phone_away=phone_away, elapsed=int(time.time() - started), made_at=pack["made_at"])
         message = (f"{len(ready):,} of {len(pack['cards']):,} cards are on your phone"
                    + (f" ({made:,} new clips made)" if made else "") + ".")
         if phone_away:
             message += (" Your phone didn't pick up the rest, so it stays on this computer. Open Audio Review "
                         "on your phone, then press Send to phone again.")
         elif unsent:
-            message += (f" Audio for {unsent:,} more is ready on this computer: open Audio Review on your phone, "
-                        "then press Send to phone.")
+            message += (f" Audio for {missing_text(unsent_today, unsent - unsent_today, later_days)} is ready on "
+                        "this computer: open Audio Review on your phone, then press Send to phone.")
         if outbox.full:
             message += " (The mailbox is full: your phone needs to download what's waiting first.)"
         if unvoiced:
-            message += f" {unvoiced:,} cards have no audio yet: press Send to phone."
+            message += (f" {missing_text(unvoiced_today, unvoiced - unvoiced_today, later_days)} {'has' if unvoiced == 1 else 'have'} no audio "
+                        "yet: press Send to phone.")
         progress.auto_close = not live or (not unsent and not unvoiced and not phone_away)
         if phone_away or unsent:
             progress.quiet_note = "To send the rest: open Audio Review on your phone first, then press Send to phone."

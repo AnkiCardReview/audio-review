@@ -38,7 +38,7 @@ from aqt.utils import askUser, openLink, showInfo, showText, showWarning, toolti
 from . import main_bar, updates, voice_setup
 from .apply import Plan, apply_plan, from_another_collection, plan_grades
 from .builder import build_pack
-from .common import CACHE, HOME, INBOX, PACK, STATUS, clean_env, overnight_plan, overnight_speed, voice_options, voice_speed
+from .common import CACHE, HOME, INBOX, PACK, STATUS, clean_env, missing_text, overnight_plan, overnight_speed, voice_options, voice_speed
 from .settings import DEFAULTS, HELP_URL, open_settings
 
 ADDON_DIR = Path(__file__).resolve().parent
@@ -481,7 +481,9 @@ def remind_about_audio() -> None:
     def done(pack: dict) -> None:
         missing = missing_audio(pack)
         if missing:
-            tooltip(f"Audio Review: {missing} cards in the next {int(setting('days_ahead')) + 1} days have no audio yet. "
+            today = missing_audio(dict(pack, cards=[c for c in pack["cards"] if c["due_day"] <= pack["anki_today"]]))
+            what = missing_text(today, missing - today, int(setting("days_ahead")))
+            tooltip(f"Audio Review: {what} {'has' if missing == 1 else 'have'} no audio yet. "
                     "Open Audio Review on your phone and press Send to phone.", period=12000)
 
     QueryOp(parent=mw, op=build, success=done).run_in_background()
@@ -782,9 +784,13 @@ def show_status() -> None:
     if "ready" in s:
         lines.append(f"Cards on the phone: {s.get('ready', 0)} of {s.get('total', 0)}")
     if s.get("unvoiced"):
-        lines.append(f"Cards still without audio: {s['unvoiced']} (Send to phone makes them)")
+        lines.append(f"Cards still without audio: {s['unvoiced']}"
+                     + (f", {s['unvoiced_today']} of them due today" if "unvoiced_today" in s else "")
+                     + " (Send to phone makes them)")
     if s.get("unsent"):
-        lines.append(f"Cards with audio here, not on the phone yet: {s['unsent']} (open Audio Review on the phone, "
+        lines.append(f"Cards with audio here, not on the phone yet: {s['unsent']}"
+                     + (f", {s['unsent_today']} of them due today" if "unsent_today" in s else "")
+                     + " (open Audio Review on the phone, "
                      "then press Send to phone)")
     lines.append(f"New audio made: {s.get('made', 0)} clips in {mins} min")
     lines.append("Every list also holds the next day's cards, made by Anki's scheduler, and the phone "

@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
-  "build": 1797219860,
+  "build": 1797280293,
   "file": "audio_review.ankiaddon",
-  "size": 226791,
-  "sha256": "09a8039f7f9d22b3565758b672e6cd3bc4aef0bd032c608f3c6dccfa77724549",
+  "size": 227553,
+  "sha256": "73ade1c708c084f6382e2a0e77e3069391be9d6b7851f4d0cd5b9aa2bb18610b",
   "min_point_version": 241100,
-  "source": "01c6c87729730b95b818400d60365a687b2ecb0f737ce0f7d2fa20e8fd5687eb",
-  "notes": "Send to phone says clearly when it's waiting for your phone, and stops waiting after 3 minutes if the phone isn't open."
+  "source": "9f22e128e65f99c2a311f4725d10781082154e60dfe1726ec07508094c72361b",
+  "notes": "Messages about cards not on your phone now say whether they're today's cards or only tomorrow's."
 }

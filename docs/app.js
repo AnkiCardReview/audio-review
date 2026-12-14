@@ -11,7 +11,7 @@
   // A local test relay can be set on a localhost page only (tools: wrangler dev).
   const RELAY = (location.hostname === 'localhost' && localStorage.getItem('relayUrl'))
     || 'https://car-review-relay.ankicardreview.workers.dev/v1';
-  const APP_VERSION = 34; // also in index.html (app.js?v=); sent with grades so problems can be traced
+  const APP_VERSION = 35; // also in index.html (app.js?v=); sent with grades so problems can be traced
   // Audio kept on the phone (Storage ▸ Keep up to; 0 = no limit): the oldest-used clips go first.
   const audioCap = () => { const mb = Number(localStorage.getItem('audioLimit') || 2000); return mb > 0 ? mb * 1e6 : Infinity; };
   const BIG_DOWNLOAD = 50e6;   // ask first before downloading more audio than this at once
@@ -479,6 +479,7 @@
         message(liveSending() ? `Receiving audio from your computer: ${list.cards.length} cards on this phone`
             + `${list.pending ? `, ${list.pending} to come` : ''}. Keep this screen open.`
           : list.pending ? `Your computer is still preparing ${list.pending} more cards. Sync again later.`
+          : 'unsent_today' in list && (list.unsent || list.unvoiced) ? missingMessage(list)
           : list.unsent ? `Audio for ${list.unsent} more cards is ready on your computer. With this screen open, press Send to phone in Anki.`
           : list.unvoiced ? `${list.unvoiced} more cards need audio on your computer. With this screen open, press Send to phone in Anki.`
           : !todaysCards().length ? 'Nothing left to review today in your audio decks. 🎉'
@@ -747,6 +748,17 @@
 
   // ---------- Home screen ----------
   function message(text) { $('h-message').textContent = text; }
+  // Cards the computer has but this phone doesn't, saying whether today's are among them or only
+  // the coming days' (the same words as Anki's box: common.missing_text).
+  function missingMessage(list) {
+    const today = (list.unsent_today || 0) + (list.unvoiced_today || 0);
+    const later = Math.max(0, (list.unsent || 0) + (list.unvoiced || 0) - today);
+    const when = (list.later_days || 1) <= 1 ? 'tomorrow' : `the next ${list.later_days} days`;
+    const laterText = `${later} ${later === 1 ? 'card' : 'cards'} for ${when}`;
+    const how = 'With this screen open, press Send to phone in Anki.';
+    if (today) return `${today} of today's cards${later ? ` and ${laterText}` : ''} ${today + later === 1 ? "isn't" : "aren't"} on this phone yet. ${how}`;
+    return `Today's cards are all here. Not here yet: ${laterText}. ${how}`;
+  }
   function show(section) {
     for (const id of ['unpaired', 'intro', 'home', 'drive']) $(id).classList.toggle('hidden', id !== section);
   }

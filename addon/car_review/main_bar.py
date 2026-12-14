@@ -21,7 +21,7 @@ from aqt import gui_hooks, mw
 from aqt.qt import QTimer
 
 from . import updates
-from .common import HOME, PAIRING, PHONE, STATUS, pid_alive
+from .common import HOME, PAIRING, PHONE, STATUS, missing_text, pid_alive
 
 LOCK = HOME / "helper.lock"
 BAR_ID = "car-review-bar"
@@ -128,6 +128,17 @@ def _ready_line() -> str:
         return (f"<div class=crb-ready>Audio for {days}: not checked today. "
                 "<span class=crb-dim>Sync Anki or press Send to phone.</span></div>")
     unvoiced, unsent = s.get("unvoiced", 0), s.get("unsent", 0)
+    if "unsent_today" in s and (unsent or unvoiced):  # says whether today's cards are missing, or only later ones
+        today = s["unsent_today"] + s.get("unvoiced_today", 0)
+        later = unsent + unvoiced - today
+        what = missing_text(today, later, s.get("later_days", 1))
+        head = (f"⚠ Not on your phone yet: {what}." if today
+                else f"Today's cards are all on your phone. Not there yet: {what}.")
+        how = ("Their audio is ready here. Open Audio Review on your phone, then press Send to phone."
+               if not unvoiced else
+               "Open Audio Review on your phone and press Send to phone: it makes the missing audio, then sends "
+               f"it. For a big batch, {html.escape(_audio_label())} makes it first, without the phone (say overnight).")
+        return f"<div class=crb-ready>{head} <span class=crb-dim>{how}</span></div>"
     if unsent and not unvoiced:
         return (f"<div class=crb-ready>⚠ {unsent:,} card{'s' * (unsent != 1)} aren't on your phone yet "
                 "(their audio is ready here). <span class=crb-dim>Open Audio Review on your phone, "

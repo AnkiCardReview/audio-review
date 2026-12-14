@@ -35,7 +35,7 @@ Tap **Stop** when you're done. Anki applies your answers the next time it opens 
 
 Anki's Audio Review box (under your decks) says when it's needed:
 - **✓ Audio ready … all on your phone:** nothing to do.
-- **⚠ N cards need audio** or **aren't on your phone yet:** phone open, then Send to phone.
+- **Not on your phone yet:** it says whether they're today's cards or only tomorrow's. Phone open, then Send to phone.
 
 ---
 

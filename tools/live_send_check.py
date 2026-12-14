@@ -46,7 +46,7 @@ def check(ok, what):
 
 def pack(n=40, live=False):
     cards = [{"cid": 1000 + i, "nid": 5000 + i, "q_audio": f"q{i:040x}", "a_audio": f"a{i:040x}", "question": f"Question {i}",
-              "answer": f"Answer {i}", "due_day": 100, "kind": "review", "deck": "Test", "ord": 0} for i in range(n)]
+              "answer": f"Answer {i}", "due_day": 100 if i < 30 else 101, "kind": "review", "deck": "Test", "ord": 0} for i in range(n)]
     return {"version": 3, "made_at": int(time.time()), "col_mod": int(time.time() * 1000), "anki_today": 100,
             "next_day_at": int(time.time()) + 36000, "learn_ahead_secs": 1200, "voice": "af_heart",
             "cards": cards, "voice_missing": False, "live": live}
@@ -122,6 +122,8 @@ check(not audio, f"…and leaves no audio on the relay ({len(audio)} files)")
 check(s.get("unsent") == 40 and s.get("ready") == 0, f"…and says 40 cards' audio is here, not on the phone (unsent {s.get('unsent')})")
 lst = read_json(relay.get("list"))
 check(lst.get("unsent") == 40 and not lst.get("sending"), "the phone's list says so too")
+check(s.get("unsent_today") == 30 and lst.get("unsent_today") == 30 and lst.get("later_days") == 1,
+      f"…saying 30 of them are today's and 10 tomorrow's (status {s.get('unsent_today')}, list {lst.get('unsent_today')})")
 
 # ---- Send to phone with nobody picking up: gives up and takes its audio back ----
 p = pack(live=True)

@@ -217,3 +217,15 @@ def pid_alive(pid: int) -> bool:
         return True
     except OSError:
         return False
+
+
+def missing_text(today: int, later: int, later_days: int = 1) -> str:
+    """Cards not on the phone, split by day, in the same words everywhere: "12 of today's cards and
+    80 for tomorrow". today: due today (or overdue); later: due on the coming days of the list."""
+    when = "tomorrow" if later_days <= 1 else f"the next {later_days} days"
+    parts = []
+    if today:
+        parts.append(f"{today:,} of today's cards")
+    if later:
+        parts.append(f"{later:,} {'card' if later == 1 else 'cards'} for {when}")
+    return " and ".join(parts)
