@@ -67,7 +67,7 @@ Making audio stays on each person's computer, so it never becomes a server cost 
 2. Audio bundles to R2, with a guard that keeps usage inside the free tier until the maintainer
    decides otherwise. Turn on Cloudflare's usage alerts.
 3. Bundles of ~8 MB; the phone deletes bundles in one request; the list and its note in one upload.
-4. The audio format, from the format test (`docs/format-test.html`).
+4. ~~The audio format~~: decided (2026-12-13), MP3 at 48 kbps stays (roadmap, Smaller audio). A smaller format could still come later without making voice again.
 5. Per-stranger limits on new mailboxes.
 
 **Before launch:**
