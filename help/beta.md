@@ -11,7 +11,7 @@ Thanks for trying Audio Review! Set it up with [Getting started](setup.md). A fe
 - **Private:** cards are encrypted on your computer and phone ([Privacy](../PRIVACY.md)). Your QR code is the key: don't share it or its link. If it gets out: **Tools ▸ Audio Review ▸ Connect phone ▸ Make a new code**.
 
 ## Tested on
-Windows + iPhone daily. Mac: checked automatically, not used daily yet, so tell us how it goes. Android and Linux: should work, untested.
+Windows + iPhone daily. Mac (Apple silicon): tested, but by one person so far, so tell us how it goes, especially on older Macs. Android and Linux: should work, untested.
 
 ## Updates
 Audio Review checks for updates when Anki opens or syncs. When the box under your decks says **An update is ready**, press **Update**, then restart Anki (the box reminds you until you do). The phone app updates itself.
