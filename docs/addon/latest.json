@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
-  "build": 1797280293,
+  "build": 1797391856,
   "file": "audio_review.ankiaddon",
-  "size": 227553,
-  "sha256": "73ade1c708c084f6382e2a0e77e3069391be9d6b7851f4d0cd5b9aa2bb18610b",
+  "size": 227842,
+  "sha256": "cbe0b2074007fd3e519fa3db8fd08ab2cc2081215b3ecde2f246442eeac030a4",
   "min_point_version": 241100,
-  "source": "9f22e128e65f99c2a311f4725d10781082154e60dfe1726ec07508094c72361b",
-  "notes": "Messages about cards not on your phone now say whether they're today's cards or only tomorrow's."
+  "source": "6b6aa31ffb632bebce4f820c68d53ae7a4225c7d59eade22493c156246080415",
+  "notes": "Send to phone now says Waiting for phone whenever it's waiting for the phone, not only at the end, so the bar never looks stuck."
 }

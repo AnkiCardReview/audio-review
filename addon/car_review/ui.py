@@ -41,7 +41,7 @@ class Progress:
         self.paused = False            # paused by the user
         self.stopped = False           # stop asked by the user
         self.windowless = False        # running with no window (quick sends while Anki is open)
-        self.waiting_until = 0.0       # all made, waiting for the phone (Send to phone): when it gives up
+        self.waiting_until = 0.0       # waiting for the phone (Send to phone): when it gives up
         self.started = time.time()
         self._recent: deque[float] = deque(maxlen=40)  # times of the last finished items
         self._resume = threading.Event()
@@ -160,7 +160,7 @@ def confirm_stop(root, waiting: bool = False) -> bool:
 
     if waiting:
         return messagebox.askyesno("Stop waiting for your phone?",
-                                   "Stop waiting? The audio stays on this computer. Next time, open Audio Review "
+                                   "Stop waiting? Everything made so far stays on this computer. Next time, open Audio Review "
                                    "on your phone first, then press Send to phone.", parent=root)
     return messagebox.askyesno("Stop making audio?",
                                "Stop now? Everything already made is kept, and next time it carries on from here.",
@@ -363,7 +363,7 @@ def run_with_window(progress: Progress, work) -> None:
             set_pill("Paused")
             eta.config(text="Paused by you")
             pause.config(text="Resume")
-        elif progress.waiting_until:  # all made: only the phone's download is left
+        elif progress.waiting_until:  # only the phone's download can move things on
             set_pill("Waiting for phone")
             eta.config(text=f"Stops waiting in {fmt_clock(max(0, progress.waiting_until - time.time()))}")
             pause.config(state="disabled")

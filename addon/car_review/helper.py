@@ -956,8 +956,15 @@ def send(pack_path: Path, progress: Progress) -> None:
                                    "on it and keep its screen on.", "warn")
                 try:
                     while outbox.own_waiting() > target:
-                        if final:
+                        # Partway too, the window says it's waiting for the phone (the bar stands still
+                        # meanwhile): at once if the phone hasn't picked anything up in this send, else
+                        # after a few quiet seconds, so a phone that's open doesn't make it flicker.
+                        if final or not picked or time.time() - last_change > 10:
                             progress.waiting_until = last_change + give_up_after()
+                            if not told and not final and not picked:
+                                told = True
+                                progress.phase = "Waiting for your phone: open Audio Review on it and keep the screen on."
+                                progress.event(progress.phase, "warn")
                         if not progress.checkpoint():
                             return "stopped"
                         time.sleep(2)
@@ -973,6 +980,7 @@ def send(pack_path: Path, progress: Progress) -> None:
                             if final:
                                 progress.step(have, main)
                             else:
+                                progress.waiting_until = 0.0
                                 progress.phase = f"Your phone has picked up {have:,} of {main:,} cards."
                         elif not told and time.time() - last_change > PHONE_HINT_AFTER:
                             told = True
