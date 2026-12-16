@@ -48,7 +48,6 @@ MAILBOX_BUDGET = 80_000_000       # audio waiting for the phone, at most (the re
 # mailbox at a time, so nothing big is ever parked on the relay (its database is shared by everyone).
 LIVE_WINDOW = 12_000_000          # stop uploading and wait for the phone at this much waiting
 LIVE_RESUME = 4_000_000           # carry on once the phone has brought it down to this
-LIVE_LIST_EVERY = 60              # seconds: while audio is being made, the phone gets what's ready this often
 PHONE_HINT_AFTER = 45             # seconds without the phone picking up: say "open it"
 PHONE_GIVE_UP = 10 * 60           # then stop handing over (and take back what it didn't pick up)
 PHONE_GIVE_UP_UNSEEN = 3 * 60     # sooner if the phone hasn't picked up anything in this send
@@ -857,7 +856,9 @@ def send(pack_path: Path, progress: Progress) -> None:
             phone = phone_list(pack, ready, pairing, bundles={b: outbox.sizes.get(b, 0) for b in outbox.bundles},
                                nxt=nxt, ready_next=ready_next, **counts)
             phone["computer"] = me["name"]  # the phone shows where its list came from
-            progress.stats["ready"] = len(ready)
+            sending = bool(counts.get("sending"))
+            if not sending:  # while sending, the tile counts what the phone has fetched (hand_over)
+                progress.stats["ready"] = len(ready)
             fp = list_fingerprint(phone)
             sent = read_file_json(LIST_SENT)
             if fp == sent.get("list") and time.time() - sent.get("list_at", 0) < RESEND_AFTER and not replace_other:
@@ -869,8 +870,9 @@ def send(pack_path: Path, progress: Progress) -> None:
             # Remember this note as seen, so the next send doesn't download it to find it's our own.
             LIST_SENT.write_text(json.dumps(dict(sent, list=fp, list_at=int(time.time()), complete=False,
                                                  info_seen=relay.last_updated, info_note=note)))
-            progress.event(f"Phone list updated: {len(ready):,} of {len(pack['cards']):,} cards ready.",
-                           "ok", to_log=False)
+            if not sending:  # mid-send lists go out every 45 s: the bar shows that progress
+                progress.event(f"Phone list updated: {len(ready):,} of {len(pack['cards']):,} cards ready.",
+                               "ok", to_log=False)
 
         first = True
         live = phone_away = False
@@ -900,7 +902,7 @@ def send(pack_path: Path, progress: Progress) -> None:
                               else "Audio Review: sending to your phone" if live
                               else "Audio Review: making audio" if voicing else "Audio Review: updating your phone's list")
 
-            # The few spoken cues first: made when voicing, handed over with the rest.
+            # The few spoken cues first: made when voicing, handed over with the cards.
             for cue in announce_clips(pack):
                 path = CACHE / f"{cue['audio']}.mp3"
                 if outbox.reachable(relay_name(cue["audio"])):
@@ -912,8 +914,6 @@ def send(pack_path: Path, progress: Progress) -> None:
                         continue
                     made += 1
                     progress.stats["made"] = made
-                if path.exists() and live:
-                    outbox.add(relay_name(cue["audio"]), path)
 
             def clips(card: dict) -> tuple:
                 return (card["q_audio"], card["question"]), (card["a_audio"], card["answer"])
@@ -940,31 +940,20 @@ def send(pack_path: Path, progress: Progress) -> None:
             def give_up_after() -> int:
                 return PHONE_GIVE_UP if picked else PHONE_GIVE_UP_UNSEEN
 
-            def hand_over(target: int, final: bool = False) -> str:
+            def hand_over(target: int) -> str:
                 """Wait while the phone picks up what's waiting, until at most `target` bytes of it
                 are left: "ok", "stopped" (Stop pressed) or "away" (no phone for give_up_after()).
-                final: all the audio is made, so the window shows it's only waiting for the phone."""
+                The bar counts cards on the phone, so it moves as the phone fetches."""
                 nonlocal picked
                 last_change = last_put = time.time()
                 told = False
-                if final and outbox.own_waiting() > target:
-                    told = True
-                    progress.unit = "cards on your phone"
-                    progress.step(sum(1 for c in pack["cards"] if on_phone(c)), main)
-                    progress.phase = ""
-                    progress.event("All the audio is made. Waiting for your phone to pick it up: open Audio Review "
-                                   "on it and keep its screen on.", "warn")
                 try:
                     while outbox.own_waiting() > target:
-                        # Partway too, the window says it's waiting for the phone (the bar stands still
-                        # meanwhile): at once if the phone hasn't picked anything up in this send, else
-                        # after a few quiet seconds, so a phone that's open doesn't make it flicker.
-                        if final or not picked or time.time() - last_change > 10:
+                        # The window says it's waiting for the phone: at once if the phone hasn't
+                        # picked anything up in this send, else after a few quiet seconds, so a phone
+                        # that's fetching doesn't make it flicker.
+                        if not picked or time.time() - last_change > 10:
                             progress.waiting_until = last_change + give_up_after()
-                            if not told and not final and not picked:
-                                told = True
-                                progress.phase = "Waiting for your phone: open Audio Review on it and keep the screen on."
-                                progress.event(progress.phase, "warn")
                         if not progress.checkpoint():
                             return "stopped"
                         time.sleep(2)
@@ -972,20 +961,17 @@ def send(pack_path: Path, progress: Progress) -> None:
                             got = outbox.refresh()
                         except RuntimeError:  # no connection for a moment: keep waiting
                             got = 0
-                        have = sum(1 for c in pack["cards"] if on_phone(c))
                         if got:
                             picked = True
-                            last_change, told = time.time(), final
+                            last_change, told = time.time(), False
+                            progress.waiting_until = 0.0
+                            have = sum(1 for c in pack["cards"] if on_phone(c))
                             progress.stats["ready"] = have
-                            if final:
-                                progress.step(have, main)
-                            else:
-                                progress.waiting_until = 0.0
-                                progress.phase = f"Your phone has picked up {have:,} of {main:,} cards."
+                            progress.step(have, main)
                         elif not told and time.time() - last_change > PHONE_HINT_AFTER:
                             told = True
-                            progress.phase = "Waiting for your phone: open Audio Review on it and keep the screen on."
-                            progress.event(progress.phase, "warn")
+                            progress.event("Waiting for your phone: open Audio Review on it and keep the screen on.",
+                                           "warn")
                         if time.time() - last_change > give_up_after():
                             return "away"
                         if time.time() - last_put > 45:  # the phone keeps receiving while this is fresh
@@ -993,7 +979,6 @@ def send(pack_path: Path, progress: Progress) -> None:
                             last_put = time.time()
                     return "ok"
                 finally:
-                    progress.phase = ""
                     progress.waiting_until = 0.0
 
             def phone_left() -> None:
@@ -1010,92 +995,93 @@ def send(pack_path: Path, progress: Progress) -> None:
             # that audio (another computer sharing the phone did): it's never voiced again.
             ready_idx = {i for i, c in enumerate(cards) if reachable(c)}
             to_voice = {i for i, c in enumerate(cards) if i not in ready_idx and not cached(c)} if voicing else set()
-            to_upload = {i for i, c in enumerate(cards) if i not in ready_idx and cached(c)} if live else set()
-            # Voice the nearest due days first; the phone list keeps Anki's play order.
-            order = sorted(to_voice | to_upload, key=lambda i: (cards[i]["due_day"], i))
-            # Count what takes the time: the cards needing audio, or else the cards to hand over.
-            progress.unit = "cards needing audio" if to_voice else "cards to send"
-            work_total, work_done = len(to_voice) or len(order), 0
-            progress.step(0, work_total)
+            # Send to phone works in two steps: first all the missing audio is made, then the phone
+            # is asked for and the audio is handed over in batches while it's open. (Until December
+            # 2026 the two were mixed, and the bar stood still partway, waiting for a phone that
+            # hadn't been asked for yet.)
+            order = sorted(to_voice, key=lambda i: (cards[i]["due_day"], i))  # nearest due days first
+            to_send = sum(1 for i, c in enumerate(cards) if i not in ready_idx and (i in to_voice or cached(c))) if live else 0
+            progress.unit = "cards needing audio"
+            progress.step(0, len(order))
             if progress.stats["ready"] is None:
                 progress.stats["ready"] = len(ready_idx)
             progress.event(f"{len(cards):,} cards in the list: {len(ready_idx):,} already on the phone"
                            + (f", {len(to_voice):,} need audio" if to_voice else "")
-                           + (f", {len(to_upload):,} to send" if to_upload else "") + ".")
-            if live and order:
-                progress.quiet_note = OPEN_PHONE
-                progress.event("Open Audio Review on your phone and keep its screen on: the audio goes straight to it.",
-                               "ok", to_log=False)
-                phone_now(True)  # the phone starts receiving
-            ahead = start_ahead(voice, [(fp, text) for i in order if i in to_voice for fp, text in clips(cards[i])
+                           + (f", {to_send:,} to send" if to_send else "") + ".")
+            if live and to_voice:
+                progress.quiet_note = "When the audio is made, you'll be asked to open Audio Review on your phone."
+            ahead = start_ahead(voice, [(fp, text) for i in order for fp, text in clips(cards[i])
                                         if not outbox.reachable(relay_name(fp))], progress) if to_voice else None
             newer = False
-            last_list = time.time()
-            for i in order:
+            for n, i in enumerate(order, 1):
                 if not progress.checkpoint():
-                    break  # stopped by the user: the phone keeps every card that's ready
+                    break  # stopped by the user: everything made is kept for next time
                 if pack_path.stat().st_mtime != loaded_at:
                     newer = True
                     progress.event("Anki saved a newer list; switching to it (audio made so far is kept).")
                     break
-                if live and outbox.own_waiting() + outbox.size >= LIVE_WINDOW:
-                    phone_now(True)
-                    result = hand_over(LIVE_RESUME)
-                    if result == "stopped":
-                        break
-                    if result == "away":
-                        phone_left()
-                        if not voicing:
-                            break
-                if i not in to_voice and not live:
-                    continue  # its audio is made; the phone gets it at the next Send to phone
-                card_started, card_made, sent_ok = time.time(), 0, live
+                card_started, card_made = time.time(), 0
                 try:
                     for fp, text in clips(cards[i]):
                         path = CACHE / f"{fp}.mp3"
-                        if outbox.reachable(relay_name(fp)):
-                            continue  # the phone has it already (made here or on another computer)
-                        if not path.exists():
-                            if progress.stopped:
-                                raise Stopped
-                            if not (ahead and ahead.wait(fp) and path.exists()):
-                                path.write_bytes(make_clip(voice, text, progress))
-                            made += 1
-                            card_made += 1
-                            progress.stats["made"] = made
-                        if live:
-                            sent_ok = outbox.add(relay_name(fp), path) and sent_ok
+                        if path.exists() or outbox.reachable(relay_name(fp)):
+                            continue  # made already, or the phone has it (made here or on another computer)
+                        if progress.stopped:
+                            raise Stopped
+                        if not (ahead and ahead.wait(fp) and path.exists()):
+                            path.write_bytes(make_clip(voice, text, progress))
+                        made += 1
+                        card_made += 1
+                        progress.stats["made"] = made
                 except Stopped:
-                    break  # the clip being made is dropped; the phone keeps every card that's ready
-                if sent_ok:
-                    ready_idx.add(i)
-                elif live and not voicing:
-                    break  # the mailbox is full and there's nothing to make: the rest goes next time
+                    break  # the clip being made is dropped; everything else made is kept
                 if card_made:
                     progress.event(f"Audio made: “{snippet(cards[i]['question'])}” "
                                    f"({time.time() - card_started:.0f} s)", "quiet", to_log=False)
-                if i not in to_voice and to_voice:
-                    continue
-                work_done += 1
-                progress.step(work_done, work_total)
-                if live and time.time() - last_list >= LIVE_LIST_EVERY:
-                    # Audio is still being made: the phone gets what's ready so far.
-                    phone_now(True)
-                    try:
-                        picked = bool(outbox.refresh()) or picked
-                    except RuntimeError:
-                        pass
-                    last_list = time.time()
+                progress.step(n, len(order))
             if ahead:
                 ahead.close()
             if newer:
                 continue  # start over with the newer list; finished clips are reused
-            if live:
-                outbox.flush()
-                if not progress.stopped:
-                    phone_now(True)  # everything handed over is named in the list
-                    if hand_over(0, final=True) == "away":
-                        phone_left()
+            if live and not progress.stopped and any(i not in ready_idx and cached(c) for i, c in enumerate(cards)):
+                # Step two: the phone. Hand over a batch, wait for the phone to fetch it, repeat.
+                progress.unit = "cards on your phone"
+                progress.step(sum(1 for c in pack["cards"] if on_phone(c)), main)
+                progress.quiet_note = OPEN_PHONE
+                if made:
+                    progress.event("All the audio is made. Now open Audio Review on your phone and keep its "
+                                   "screen on (already open? Tap Sync on it): the audio goes straight to it.", "warn")
+                else:
+                    progress.event("Open Audio Review on your phone and keep its screen on: the audio goes "
+                                   "straight to it.", "warn", to_log=False)
+                phone_now(True)  # the phone starts receiving
+                for cue in announce_clips(pack):
+                    path = CACHE / f"{cue['audio']}.mp3"
+                    if path.exists() and not outbox.reachable(relay_name(cue["audio"])):
+                        outbox.add(relay_name(cue["audio"]), path)
+                for i in sorted(range(len(cards)), key=lambda i: (cards[i]["due_day"], i)):
+                    if i in ready_idx or not cached(cards[i]):
+                        continue
+                    if outbox.own_waiting() + outbox.size >= LIVE_WINDOW:
+                        phone_now(True)
+                        result = hand_over(LIVE_RESUME)
+                        if result == "away":
+                            phone_left()
+                        if result != "ok":
+                            break
+                    sent_ok = True
+                    for fp, _ in clips(cards[i]):
+                        if not outbox.reachable(relay_name(fp)):
+                            sent_ok = outbox.add(relay_name(fp), CACHE / f"{fp}.mp3") and sent_ok
+                    if not sent_ok:
+                        break  # the mailbox is full: the rest goes next time
+                    ready_idx.add(i)
+                if live:
+                    outbox.flush()
+                    if not progress.stopped:
+                        phone_now(True)  # everything handed over is named in the list
+                        if hand_over(0) == "away":
+                            phone_left()
                 if progress.stopped and outbox.take_back():
                     ready_idx.intersection_update(i for i, c in enumerate(cards) if reachable(c))
             ready = [cards[j] for j in sorted(ready_idx)]

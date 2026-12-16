@@ -34,7 +34,7 @@
 **What runs by itself.** Audio Review never runs in secret:
 - **While Anki is open:** after a sync, a review session or opening Anki, it sends your card list if your cards changed. That takes a few seconds, never makes audio, and shows in the Audio Review box on Anki's main screen, with a **Stop** button while it runs.
 - **When Anki closes:** the same list update, in a small window. If **Make audio by itself when I close Anki** is on (Settings ▸ Options), it also makes missing audio, in that window, which you can pause or stop; that audio goes to the phone at your next **Send to phone**.
-- **Send to phone:** makes any missing audio and hands it to the phone while Audio Review is open on it, in a window that shows how much the phone has picked up.
+- **Send to phone:** first makes any missing audio, then asks you to open Audio Review on your phone and hands the audio over while it's open, in a window that shows how much the phone has picked up.
 - **Only one job at a time.** If you press a button while something is running, its window says it's waiting, then carries on.
 - **Nothing else.** Earlier versions added a 4:30 am task ("Car Review morning list") and kept a plugged-in laptop awake for it; this version removes that task the first time it sends.
 

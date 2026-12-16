@@ -65,7 +65,7 @@ Audio is made on your computer. The first time, it takes about 4 seconds a card 
 The audio is made but isn't on the phone yet: it only goes while the phone is open. Open Audio Review on the phone, keep its screen on, and press **Send to phone** in Anki.
 
 ### The computer says "Waiting for your phone"
-**Send to phone** hands the audio over only while Audio Review is open on the phone. Open it and keep the screen on (the phone says *Receiving from your computer…*). Whenever the computer has handed over as much as it can and only the phone can move things on (partway through, or once the audio is made), the window says **Waiting for phone** and the bar stands still until the phone picks it up. If nothing picks it up (3 minutes at the start, 10 once it has begun), the computer stops waiting and keeps the rest for next time; **Stop waiting** does the same at once.
+**Send to phone** hands the audio over only while Audio Review is open on the phone. Open it and keep the screen on (the phone says *Receiving from your computer…*). Send to phone makes the audio first, then asks for the phone: the window says **Waiting for phone** until the phone picks the audio up, and its bar counts the cards on your phone. If the phone was already open while the audio was being made, tap **Sync** on it. If nothing picks it up (3 minutes at the start, 10 once it has begun), the computer stops waiting and keeps the rest for next time; **Stop waiting** does the same at once.
 
 ### "No cards to send" / fewer cards than I expected
 - Audio Review only plays **cloze** cards. Basic cards stay in Anki.

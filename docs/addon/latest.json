@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
-  "build": 1797391856,
+  "build": 1797394398,
   "file": "audio_review.ankiaddon",
-  "size": 227842,
-  "sha256": "cbe0b2074007fd3e519fa3db8fd08ab2cc2081215b3ecde2f246442eeac030a4",
+  "size": 227780,
+  "sha256": "7ad0b39006ff560757e473118b9630e37c5920e084db5d13674d00fe2faac52f",
   "min_point_version": 241100,
-  "source": "6b6aa31ffb632bebce4f820c68d53ae7a4225c7d59eade22493c156246080415",
-  "notes": "Send to phone now says Waiting for phone whenever it's waiting for the phone, not only at the end, so the bar never looks stuck."
+  "source": "315c7de05e40db9c638867b2c6fd450fe1dc538823145f4b663a75ad6cacde27",
+  "notes": "Send to phone now makes all the audio first, then asks you to open Audio Review on your phone and sends it, so the bar never stops partway."
 }

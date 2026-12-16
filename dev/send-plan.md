@@ -71,9 +71,10 @@ time in the beta and adjust.
    (b) whenever Anki is open and there's audio the phone lacks, so pressing Sync on the phone is all
    it takes. (b) is free while idle, but a small helper runs while Anki is open, shown in the box
    ("Ready for your phone: press Sync on it") with Stop.
-2. ~~Making and sending at once~~ **Decided (2026-12-13): send as it's made.** If the phone joins
-   while the computer is still making audio, it gets what's ready at once and the rest as it's made,
-   while it stays open (costs the same over the room).
+2. ~~Making and sending at once~~ **Decided (2026-12-15): make everything first, then send.** Send
+   to phone makes all the missing audio, then asks for the phone and hands it over in batches.
+   (On 2026-12-13 it was "send as it's made"; in use, the bar stood still partway waiting for a
+   phone that hadn't been asked for yet, and looked stuck.) Already built this way on the mailbox.
 
 ## Build order
 
